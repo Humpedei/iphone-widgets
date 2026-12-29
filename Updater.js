@@ -7,8 +7,8 @@
 // Die Skripte erkennt er am Inhalt, sie dürfen heißen, wie du willst.
 // Deine Einstellungen oben in den Skripten bleiben. Die alte Fassung wird aufgehoben und lässt sich zurückholen.
 
-const VERSION = "2026-12-29 21:51";
-const QUELLE = "https://raw.githubusercontent.com/Humpedei/iphone-widgets/main/";
+const VERSION = "2026-12-29 21:55";
+const QUELLE = "https://raw.githubusercontent.com/Humpedei/iphone-widgets/main/", FRISCH = "https://api.github.com/repos/Humpedei/iphone-widgets/contents/";
 
 /* ---------- WO LIEGEN DIE SKRIPTE? ---------- */
 
@@ -48,8 +48,15 @@ async function finde(liste) {
 /* ---------- LADEN UND SCHREIBEN ---------- */
 
 async function text(url) {
-  const r = new Request(url + "?t=" + Date.now()); r.timeoutInterval = 15;
+  const r = new Request(url); r.timeoutInterval = 15; if (url.startsWith(FRISCH)) r.headers = { Accept: "application/vnd.github.raw" };
   const t = await r.loadString(); if (r.response.statusCode !== 200) throw new Error("GitHub antwortet mit Fehler " + r.response.statusCode + "."); return t;
+}
+// GitHub gibt neue Dateien bis zu 5 Minuten lang noch in der alten Fassung heraus. Dann hilft der zweite Weg, der immer den neuesten Stand hat.
+async function skript(w) {
+  for (const weg of [QUELLE + encodeURIComponent(w.datei), FRISCH + encodeURIComponent(w.datei) + "?ref=main"]) {
+    try { const c = await text(weg); if (c.startsWith("// Variables used by Scriptable.") && c.trimEnd().endsWith(";") && version(c) >= w.version) return c; } catch (e) {}
+  }
+  throw new Error("GitHub gibt " + w.name + " gerade noch nicht in der neuen Fassung heraus. Es wurde nichts geändert. Versuch es in 5 Minuten noch mal.");
 }
 function version(code) { const m = /^const VERSION = "([^"]+)";/m.exec(code || ""); return m ? m[1] : ""; }
 function veraltet(x, w) { const v = version(x.code); return !/^\d{4}-/.test(v) || v < w.version; }
@@ -76,11 +83,7 @@ async function los() {
 async function hole(liste, ziel, alt) {
   // Erst alles laden und prüfen, dann schreiben. So bleibt nie ein halbes Skript zurück.
   const fertig = [];
-  for (const w of liste) {
-    const code = await text(QUELLE + encodeURIComponent(w.datei));
-    if (!code.startsWith("// Variables used by Scriptable.") || version(code) !== w.version || !code.trimEnd().endsWith(";")) throw new Error(w.name + " kam nicht vollständig an. Es wurde nichts geändert.");
-    fertig.push([w, code]);
-  }
+  for (const w of liste) fertig.push([w, await skript(w)]);
   if (!alt.fm.fileExists(alt.dir)) alt.fm.createDirectory(alt.dir, true);
   for (const [w, code] of fertig) {
     if (w.da.length) alt.fm.writeString(alt.fm.joinPath(alt.dir, w.datei + ".txt"), w.da[0].code);
@@ -89,7 +92,7 @@ async function hole(liste, ziel, alt) {
       if (x.fm.readString(x.pfad) !== inhalt) throw new Error(w.name + " ließ sich nicht speichern.");
     }
   }
-  await frage("Fertig", fertig.map(([w]) => w.name + ": " + w.version).join("\n") + "\n\nDie Widgets auf dem Home-Bildschirm ziehen beim nächsten Neuladen nach.", []);
+  await frage("Fertig", fertig.map(([w]) => w.name + " ist jetzt aktuell").join("\n") + "\n\nDie Widgets auf dem Home-Bildschirm ziehen beim nächsten Neuladen nach.", []);
 }
 async function zurueck(alle, alt) {
   const da = alle.filter(w => w.da.length && alt.fm.fileExists(alt.fm.joinPath(alt.dir, w.datei + ".txt")));

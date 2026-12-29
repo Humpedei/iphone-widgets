@@ -32,8 +32,8 @@
    "name": "Updater",
    "datei": "Updater.js",
    "kennung": "UPDATER:",
-   "version": "2026-12-29 21:51",
-   "neu": "Findet die Skripte jetzt überall und unter jedem Namen",
+   "version": "2026-12-29 21:55",
+   "neu": "Findet die Skripte unter jedem Namen und wartet nicht mehr auf GitHub",
    "einstellungen": []
   }
  ]

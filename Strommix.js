@@ -4,7 +4,7 @@
 
 // STROMMIX: woraus der Strom in Deutschland gerade kommt.
 // Für die App Scriptable (iPhone, ab Version 1.8). Klein, mittel, groß, ganz groß und Sperrbildschirm.
-// Im Widget: Pfeile blättern in der Zeit, Tipp auf eine Quelle zeigt nur sie. In der App: Graph mit dem Finger ziehen.
+// Im Widget: Tipp links oder rechts in den Graphen geht 3 Stunden zurück oder vor, die Pfeile oben 1 Tag, Tipp auf eine Quelle zeigt nur sie. In der App: Graph mit dem Finger ziehen.
 // Einstellen muss man nichts. Wichtig beim Widget: "When Interacting" auf "Run Script".
 //
 // Daten: Energy-Charts (Fraunhofer ISE), Bundesnetzagentur | SMARD.de (beide CC BY 4.0), aWATTar.
@@ -12,7 +12,7 @@
 
 /* ---------- AB HIER NICHTS ÄNDERN ---------- */
 
-const VERSION = "2026-12-29 22:18";
+const VERSION = "2026-12-29 22:32";
 
 /* ---------- GEMEINSAMER KERN: Größe, Tippen, Speicher, Protokoll ---------- */
 
@@ -549,7 +549,13 @@ async function baueWidget(f) {
     const y = q.addStack(); schreib(y, v, Font.semiboldSystemFont(13), WEISS, 0.7); y.addSpacer();
   });
   c.addSpacer(3);
-  const hg = karteH - 14 - 33 - (hoch ? 19 : 0), bild = c.addImage(graph(d, k, wahl, ci, hg)); bild.imageSize = new Size(ci, hg);
+  const hg = karteH - 14 - 33 - (hoch ? 19 : 0), zurueck = s.zurueck < weit ? Math.min(weit, s.zurueck + 3) : null, vor = s.zurueck > 0 ? Math.max(0, s.zurueck - 3) : null;
+  // Ziehen geht im Widget nicht. Darum ist der Graph zwei Tippflächen: links 3 Stunden zurück, rechts 3 Stunden vor.
+  const ganz = graph(d, k, wahl, ci, hg, zurueck != null, vor != null), haelfte = Math.round(ci / 2), g2 = c.addStack();
+  [[0, haelfte, zurueck, "3 Stunden zurück"], [haelfte, ci - haelfte, vor, "3 Stunden vor"]].forEach(([x, b, nach, name]) => {
+    const q = g2.addStack(), t = flaeche(b, hg); q.size = new Size(b, hg); if (nach != null) tippbar(q, name, "vor-" + nach);
+    t.drawImageInRect(ganz, new Rect(-x, 0, ci, hg)); const i = q.addImage(t.getImage()); i.imageSize = new Size(b, hg);
+  });
   w.addSpacer(luft);
 
   const n = stelle(d.preis), preis = n < 0 ? "–" : de(d.preis[n].v, 1) + " ct/kWh", tief = n < 0 ? "" : "Tief " + wann(tiefster(d.preis, n).zeit);
@@ -607,7 +613,7 @@ function grundlinie(c, b, y, von, bis, eng) {
 function flaeche(b, h) { const c = new DrawContext(); c.size = new Size(b, h); c.opaque = false; c.respectScreenScale = true; return c; }
 
 // 24 Stunden bis zum gewählten Moment, nach Quellen gestapelt, der Verbrauch als weiße Linie. Ist eine Quelle gewählt: nur sie.
-function graph(d, k, wahl, b, h) {
+function graph(d, k, wahl, b, h, zurueck, vor) {
   const c = flaeche(b, h), ende = d.zeit[k], n = d.zeit.map((_, i) => i).filter(i => i >= k && d.zeit[i] >= ende - TAG).reverse(), lagen = wahl < 0 ? STAPEL : wahl === 7 ? [6, 7] : [wahl];
   const gb = b - 24, oben = 6, gh = h - oben - 18;
   const max = Math.max(0.05, ...n.map(i => Math.max(summe(lagen.map(q => d.reihen[i][q])), wahl < 0 ? d.last[i] || 0 : 0))) * 1.01;
@@ -641,6 +647,13 @@ function graph(d, k, wahl, b, h) {
     const pfad = new Path(); let an = false;
     n.forEach(i => { if (d.last[i] == null) return; const p = new Point(X(i), Y(d.last[i])); if (an) pfad.addLine(p); else pfad.move(p); an = true; });
     if (an) { c.setStrokeColor(farbe); c.setLineWidth(dicke); c.addPath(pfad); c.strokePath(); }
+  }
+  // Pfeile zeigen, dass man links und rechts tippen kann
+  const r = Math.min(12, gh * 0.24), my = oben + gh / 2;
+  for (const [an, x, q] of [[zurueck, r + 5, -1], [vor, gb - r - 5, 1]]) if (an) {
+    c.setFillColor(new Color("#07131F", 0.5)); c.fillEllipse(new Rect(x - r, my - r, 2 * r, 2 * r));
+    const pfeil = new Path(); pfeil.move(new Point(x - q * r * 0.2, my - r * 0.45)); pfeil.addLine(new Point(x + q * r * 0.25, my)); pfeil.addLine(new Point(x - q * r * 0.2, my + r * 0.45));
+    c.setStrokeColor(WEISS); c.setLineWidth(2); c.addPath(pfeil); c.strokePath();
   }
   return c.getImage();
 }

@@ -30,6 +30,17 @@
    ]
   },
   {
+   "name": "Militärradar",
+   "datei": "Militärradar.js",
+   "kennung": "MILITÄRRADAR:",
+   "version": "2026-12-30 00:23",
+   "neu": "Neu: das nächste sichtbare Militärflugzeug auf einem gemalten Radar",
+   "einstellungen": [
+    "UMKREIS",
+    "MITTEILUNGEN"
+   ]
+  },
+  {
    "name": "Updater",
    "datei": "Updater.js",
    "kennung": "UPDATER:",

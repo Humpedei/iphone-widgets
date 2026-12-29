@@ -20,7 +20,7 @@ const MITTEILUNGEN = true;
 
 /* ---------- AB HIER NICHTS ÄNDERN ---------- */
 
-const VERSION = "2026-12-29 23:03";
+const VERSION = "2026-12-30 00:03";
 
 /* ---------- GEMEINSAMER KERN: Größe, Tippen, Speicher, Protokoll ---------- */
 
@@ -446,6 +446,21 @@ function monate(b, tag, namen) {
   return c.getImage();
 }
 
+// Der nächste große Moment mit Countdown. Unter zwei Tagen zählt iOS jede Sekunde selbst herunter, sonst stehen die Tage da.
+function naechste(n) { return [heute.p.year, heute.p.year + 1].flatMap(j => MOMENTE.map(m => [momentZeit(j, m[0]).getTime(), m[1]])).filter(x => x[0] > jetzt).sort((a, b) => a[0] - b[0]).slice(0, n); }
+function kurzZeit(ms) { const p = parts(ms); return p.day + ". " + MONTHS[p.month - 1].slice(0, 3) + ", " + p.hour + ":" + String(p.minute).padStart(2, "0"); }
+function countdown(o, f, innen) {
+  const [a, b] = naechste(2), hoch = f === "hoch", mittel = f === "medium", rechts = mittel ? 84 : 100, H = mittel ? 18 : 34;
+  const q = o.addStack(); q.size = new Size(innen, H); q.centerAlignContent();
+  const l = q.addStack(); l.layoutVertically(); l.size = new Size(innen - rechts, H);
+  const z = l.addStack(); if (!mittel) { schreib(z, "Als Nächstes, " + kurzZeit(a[0]), Font.mediumSystemFont(11), WEICH); z.addSpacer(); l.addSpacer(2); }
+  const y = mittel ? z : l.addStack(); schreib(y, (mittel ? "Nächstes: " : "") + a[1], Font.semiboldSystemFont(mittel ? 13 : 14), WEISS, 0.7); y.addSpacer();
+  const c = q.addStack(); c.size = new Size(rechts, H); c.centerAlignContent(); c.addSpacer();
+  if (a[0] - jetzt < 2 * DAY) { const u = c.addDate(new Date(a[0])); u.applyTimerStyle(); u.font = Font.boldMonospacedSystemFont(mittel ? 14 : 18); u.textColor = GOLD; u.lineLimit = 1; u.minimumScaleFactor = 0.6; u.rightAlignText(); }
+  else schreib(c, "in " + Math.floor((a[0] - jetzt) / DAY) + " Tagen", Font.semiboldSystemFont(mittel ? 13 : 15), GOLD);
+  if (hoch) { o.addSpacer(3); const d = o.addStack(); schreib(d, "Danach: " + b[1] + ", " + kurzZeit(b[0]), Font.systemFont(11), WEICH, 0.7); d.addSpacer(); }
+}
+
 /* ---------- WIDGET ---------- */
 
 async function baueWidget(f) {
@@ -460,7 +475,8 @@ async function baueWidget(f) {
   let weiter = slotStart(jetzt) + slotOf(heute.p) * MIN;
   if (S[dran + 1]) weiter = Math.min(weiter, jetzt + (exact(jetzt) - S[dran + 1][2]) / EARTH * heute.days * DAY + MIN);
   if (st.hinten || st.wahl >= 0) weiter = Math.min(weiter, jetzt + 21 * MIN);
-  w.refreshAfterDate = new Date(Math.max(weiter, jetzt + 5 * MIN));
+  // Ist der nächste große Moment vorbei, soll der Countdown zum übernächsten wechseln
+  w.refreshAfterDate = new Date(Math.min(Math.max(weiter, jetzt + 5 * MIN), Math.max(naechste(1)[0][0] + 2000, jetzt + MIN)));
 
   const nr = st.wahl < 0 ? dran : st.wahl, s = S[nr], alt = st.wahl < 0 ? alter : s[3], x = facts(s, alt), datum = st.wahl < 0 ? heute.p.day + ". " + MONTHS[heute.p.month - 1] : dateOf(alt, heute.p.year);
   if (f === "accessoryInline") { w.addText("Erde: " + S[dran][1]); return w; }
@@ -517,6 +533,7 @@ function vorderseite(o, zeile, f, s, x, alt, datum, serif) {
   }
   if (f === "medium") {
     o.addSpacer();
+    countdown(o, f, masse(f)[0] - 32); o.addSpacer(3);
     const q = o.addStack(); schreib(q, ago(alt), Font.semiboldSystemFont(13), WEISS); q.addSpacer(); schreib(q, datum, Font.mediumSystemFont(13), WEISS);
     o.addSpacer(7); return;
   }
@@ -524,7 +541,9 @@ function vorderseite(o, zeile, f, s, x, alt, datum, serif) {
   zeile(q => schreib(q, s[1], serif(f === "hoch" ? 36 : 28), WEISS, 0.7)); o.addSpacer(2);
   zeile(q => schreib(q, eon(alt) + ", " + ago(alt), Font.mediumSystemFont(15), WEISS));
   o.addSpacer();
-  werte(o, [["Temperatur", x.warm], ["Sauerstoff", x.air], ["Tageslänge", x.day], ["Sonne", x.sun]]);
+  // In groß bleibt ohne die Werte mehr vom Bild frei, sie stehen in der App
+  if (f === "hoch") { werte(o, [["Temperatur", x.warm], ["Sauerstoff", x.air], ["Tageslänge", x.day], ["Sonne", x.sun]]); o.addSpacer(10); }
+  countdown(o, f, masse(f)[0] - 32);
   o.addSpacer(12);
 }
 function werte(o, liste, breite) {

@@ -12,8 +12,8 @@
    "name": "Erdgeschichte",
    "datei": "Erdgeschichte.js",
    "kennung": "ERDGESCHICHTE ALS JAHR:",
-   "version": "2026-12-29 23:03",
-   "neu": "Mitteilungen zu den großen Momenten und eine Erd-Uhr. Einmal in Scriptable öffnen und Mitteilungen erlauben",
+   "version": "2026-12-30 00:03",
+   "neu": "Countdown zum nächsten großen Moment im Widget, dazu Mitteilungen. Einmal in Scriptable öffnen und Mitteilungen erlauben",
    "einstellungen": [
     "BEI_UNS",
     "MITTEILUNGEN"

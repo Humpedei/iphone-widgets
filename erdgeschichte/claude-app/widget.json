@@ -1,0 +1,28 @@
+{
+  "harness": "1.1",
+  "name": "Erdgeschichte",
+  "prompt": "Erdgeschichte als Jahr: Die 4,6 Milliarden Jahre werden auf ein Kalenderjahr verteilt, jeden Tag sieht man, wo wir gerade wären. Vorne ein stimmungsvolles Bild der Zeit mit Titel, Alter, Tageswerten (Temperatur, Sauerstoff, Tageslänge, Sonne) und einem Jahresstreifen. Tippen dreht das Widget um: Infos zu Klima, Leben und Kontinenten, dazu ein Link zur Epoche. Mit Pfeilen durch alle Zeiten blättern.",
+  "look": {
+    "level": 3,
+    "style": "Museumsdiorama",
+    "idea": "Wo wir im Jahr der Erdgeschichte stehen",
+    "hero": "Name und Bild der Epoche",
+    "verdict": "Epoche",
+    "archetype": "picture",
+    "palette": "das Bild der Zeit, weiße Schrift, helles Sandgelb",
+    "type": "serif"
+  },
+  "hosts": [
+    "raw.githubusercontent.com"
+  ],
+  "location": false,
+  "settings": [],
+  "connector": null,
+  "updates": [
+    {
+      "kind": "clock",
+      "origin": "inferred",
+      "every": 360
+    }
+  ]
+}

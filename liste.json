@@ -33,8 +33,8 @@
    "name": "Militärradar",
    "datei": "Militärradar.js",
    "kennung": "MILITÄRRADAR:",
-   "version": "2026-12-30 00:23",
-   "neu": "Neu: das nächste sichtbare Militärflugzeug auf einem gemalten Radar",
+   "version": "2026-12-30 00:47",
+   "neu": "Karte unter dem Radar: Küsten, Länder und Bundesländer",
    "einstellungen": [
     "UMKREIS",
     "MITTEILUNGEN"

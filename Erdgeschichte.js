@@ -15,9 +15,12 @@
 // true = in den Infos steht auch "Bei uns", wenn eigene Texte gespeichert sind. false = weglassen.
 const BEI_UNS = true;
 
+// true = Mitteilungen zu den großen Momenten, zum Beispiel wenn die Dinosaurier aussterben. false = keine. Danach einmal in Scriptable starten.
+const MITTEILUNGEN = true;
+
 /* ---------- AB HIER NICHTS ÄNDERN ---------- */
 
-const VERSION = "2026-12-29 22:51";
+const VERSION = "2026-12-29 23:03";
 
 /* ---------- GEMEINSAMER KERN: Größe, Tippen, Speicher, Protokoll ---------- */
 
@@ -103,6 +106,73 @@ async function starte(baue, zeigeApp) {
   }
   Script.setWidget(w); Script.complete();
 }
+
+/* ---------- GROSSE MOMENTE ---------- */
+
+// Alter in Mio. Jahren, Titel, Text. Daraus werden die Mitteilungen und die Erd-Uhr in der App.
+// Grenzen der Zeiten nach ICS 2024/12, das übrige sind gerundete Angaben aus der Fachliteratur.
+const MOMENTE = [
+  [4500, "Der Mond entsteht", "Ein etwa marsgroßer Körper trifft die Erde. Aus den Trümmern wird der Mond."],
+  [4031, "Ältestes Gestein", "In Kanada bildet sich das älteste Gestein, das man heute noch anfassen kann."],
+  [3480, "Es gibt Leben", "Aus dieser Zeit stammen Spuren von Mikroben in Australien. Sie gehören zu den ältesten sicheren Zeichen für Leben."],
+  [2400, "Sauerstoff!", "Winzige Bakterien reichern die Luft mit Sauerstoff an. Für viele Lebewesen von damals ist er Gift."],
+  [2023, "Einschlag in Südafrika", "Ein riesiger Brocken schlägt den Vredefort-Krater, einen der größten, die man kennt."],
+  [1650, "Zellen mit Zellkern", "Aus dieser Zeit stammen frühe Fossilien von Zellen mit Kern. Aus solchen Zellen bestehen auch wir."],
+  [717, "Schneeball Erde", "Die Erde friert fast vollständig zu, vielleicht sogar bis zum Äquator."],
+  [574, "Die ersten großen Lebewesen", "Im Meer wachsen seltsame, blattförmige Wesen. Mit bloßem Auge gut zu sehen."],
+  [538.8, "Das Kambrium beginnt", "In kurzer Zeit entstehen fast alle großen Tiergruppen. Bald gibt es Augen, Panzer und Räuber."],
+  [470, "Pflanzen gehen an Land", "Kleine, moosartige Pflanzen besiedeln das Festland. Es wird grün."],
+  [445, "Massenaussterben 1 von 5", "Ende des Ordoviziums: Eine Eiszeit lässt die Meere sinken. Rund 85 % der Arten verschwinden."],
+  [375, "Fische gehen an Land", "Tiktaalik stützt sich auf kräftige Flossen. Aus solchen Fischen werden die Landwirbeltiere."],
+  [372, "Massenaussterben 2 von 5", "Im Devon geht dem Meer der Sauerstoff aus. Es trifft vor allem die Riffe, rund 75 % der Arten sterben aus."],
+  [318, "Eier mit Schale", "Die ersten Reptilien legen ihre Eier an Land. Sie brauchen das Wasser nicht mehr."],
+  [251.9, "Das größte Massenaussterben", "Nummer 3 von 5: Riesige Vulkane in Sibirien heizen die Erde auf. Im Meer sterben rund 9 von 10 Arten aus."],
+  [233, "Die ersten Dinosaurier", "Sie sind noch klein, laufen auf zwei Beinen und leben im Schatten anderer Reptilien."],
+  [201.4, "Massenaussterben 4 von 5", "Pangäa zerbricht, Lava strömt aus. Viele Konkurrenten der Dinosaurier verschwinden, jetzt beginnt ihre große Zeit."],
+  [150, "Der Urvogel", "Archaeopteryx flattert über die Lagunen im heutigen Bayern. Er hat Federn, aber noch Zähne."],
+  [130, "Die ersten Blüten", "Blütenpflanzen breiten sich aus. Bis dahin war die Welt vor allem grün."],
+  [66, "Die Dinosaurier sterben aus", "Massenaussterben 5 von 5: Ein rund 10 km großer Asteroid trifft Mexiko. Nur die Vögel überleben als Dinosaurier."],
+  [48, "Wale gehen ins Meer", "Ihre Vorfahren hatten vier Beine und liefen an Land. Jetzt lernen sie schwimmen."],
+  [33.9, "Die Antarktis vereist", "Am Südpol wächst ein Eisschild. Er ist bis heute da."],
+  [14.8, "Einschlag in Süddeutschland", "Ein rund 1 km großer Asteroid schlägt das Nördlinger Ries. In einem Teil der Region überlebt nichts."],
+  [6.5, "Mensch und Schimpanse trennen sich", "Ungefähr jetzt gehen die beiden Linien getrennte Wege."],
+  [5.333, "Das Mittelmeer läuft voll", "Es war fast ausgetrocknet. Jetzt bricht der Atlantik bei Gibraltar durch."],
+  [3.66, "Fußspuren im Vulkanstaub", "In Laetoli in Tansania gehen Vormenschen aufrecht durch frische Asche. Die Spuren gibt es noch."],
+  [2.58, "Das Eiszeitalter beginnt", "Von jetzt an wechseln Kaltzeiten und Warmzeiten. Es dauert bis heute an."],
+  [1, "Menschen nutzen Feuer", "In einer Höhle in Südafrika brennt etwas. Es ist eine der ältesten Spuren von Feuer bei Menschen."],
+  [0.3, "Homo sapiens", "In Afrika leben die ersten Menschen unserer Art. Bis Mitternacht dauert es noch gut eine halbe Stunde."],
+  [0.045, "Wir kommen nach Europa", "Hier leben noch Neandertaler. Eine Weile gibt es beide."],
+  [0.0117, "Die letzte Kaltzeit endet", "Es wird warm. Bald gibt es Felder, Dörfer und Städte. Noch gut eine Minute."],
+  [0.0046, "Die Pyramiden von Gizeh", "In Ägypten entsteht die Cheops-Pyramide. Noch eine halbe Minute."],
+  [0.0019, "Das Römische Reich", "Es ist so groß wie nie zuvor. Noch 13 Sekunden."],
+  [0, "Heute!", "4,6 Milliarden Jahre sind vorbei. Frohes neues Jahr! Und jetzt glüht die Erde wieder."],
+];
+const PROBE = 66;   // dieser Moment kommt, wenn man die Mitteilung ausprobiert
+
+// Wann ist der Moment im Kalenderjahr? Gerechnet mit der Uhr an der Wand, damit die Sommerzeit nichts verschiebt.
+function momentZeit(jahr, alt) { const a = Date.UTC(jahr, 0, 1), e = Date.UTC(jahr + 1, 0, 1), d = new Date(Math.round((a + (e - a) * (1 - alt / EARTH)) / 1000) * 1000); return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds()); }
+function momentAlter(a) { return a === 0 ? "heute" : a < 0.02 ? "vor " + dots(Math.round(a * 10000) * 100) + " Jahren" : ago(a); }
+function mitteilung(id, titel, text, wann, laut) {
+  const n = new Notification(); n.identifier = id; n.threadIdentifier = "erdgeschichte"; n.title = titel; n.body = text;
+  if (laut) n.sound = "default";
+  n.openURL = URLScheme.forRunningScript(); n.setTriggerDate(wann); return n.schedule();
+}
+// Plant jeden Moment einmal für die nächsten 12 Monate. iOS merkt sich je App höchstens 64, darum nur unsere eigenen ersetzen und keine fremden anfassen.
+async function planeMitteilungen() {
+  try {
+    const da = (await Notification.allPending()).map(n => n.identifier).filter(i => /^erde-moment-/.test(i));
+    if (!MITTEILUNGEN) { if (da.length) await Notification.removePending(da); return "Mitteilungen sind im Skript ausgeschaltet."; }
+    let n = 0;
+    for (const [alt, titel, text] of MOMENTE) {
+      const jahr = heute.p.year; let wann = momentZeit(jahr, alt); if (wann.getTime() < jetzt + 5000) wann = momentZeit(jahr + 1, alt);
+      // Nachts kommt es leise, nur an Silvester immer mit Ton
+      const h = wann.getHours(), silvester = wann.getMonth() === 11 && wann.getDate() === 31 || alt === 0;
+      await mitteilung("erde-moment-" + alt, titel, (alt ? momentAlter(alt).replace(/^./, c => c.toUpperCase()) + ". " : "") + text, wann, silvester || h >= 8 && h < 22); n++;
+    }
+    return n + " Mitteilungen sind geplant, bis zu einem Jahr im Voraus. Nachts kommen sie ohne Ton, außer an Silvester.";
+  } catch (e) { schritte.push("Mitteilungen: " + (e.message || e)); return "Mitteilungen gehen gerade nicht. Erlaubt? iPhone-Einstellungen, Mitteilungen, Scriptable."; }
+}
+function probeMitteilung() { const m = MOMENTE.find(x => x[0] === PROBE); return mitteilung("erde-probe", "Probe: " + m[1], m[2], new Date(Date.now() + 10000), true).catch(() => {}); }
 
 const PICTURES = "https://raw.githubusercontent.com/Humpedei/iphone-widgets/main/erdgeschichte/";
 const EARTH = 4567, HOUR = 3600000, DAY = 24 * HOUR;
@@ -483,7 +553,7 @@ function rueckseite(o, zeile, f, s, x, alt, serif, hoehe) {
 
 async function zeigeApp() {
   const v = new WebView();
-  v.shouldAllowRequest = r => { if (/^https:\/\/de\.(m\.)?wikipedia\.org/.test(r.url)) { Safari.open(r.url); return false; } return true; };
+  v.shouldAllowRequest = r => { if (/^https:\/\/mitteilung\.test/.test(r.url)) { probeMitteilung(); return false; } if (/^https:\/\/de\.(m\.)?wikipedia\.org/.test(r.url)) { Safari.open(r.url); return false; } return true; };
   const zeiten = S.map((s, i) => {
     const a = i === dran ? alter : s[3], f = facts(s, a);
     return { bild: PICTURES + s[0] + ".jpg", titel: s[1], farbe: s[8], datum: i === dran ? heute.p.day + ". " + MONTHS[heute.p.month - 1] : dateOf(a, heute.p.year), wann: eon(a) + ", " + ago(a), platz: 1 - a / EARTH,
@@ -493,7 +563,8 @@ async function zeigeApp() {
   // Das Bild von heute kommt aus dem Speicher vom iPhone, falls es schon da ist. Die Widget-Fassungen werden hier gleich mitgemacht.
   for (const f of ["small", "medium", "large", "hoch"]) { const [B, H] = masse(f); await bildFuer(S[dran][0], f, B, H); }
   try { const p = pfadZu("erde-" + S[dran][0] + ".jpg"); if (lager.fileExists(p)) zeiten[dran].bild = "data:image/jpeg;base64," + lager.read(p).toBase64String(); } catch (e) { schritte.push("Bild für die App: " + e.message); }
-  await v.loadHTML(SEITE().replace("__ZEITEN__", () => JSON.stringify(zeiten)).replace("__DRAN__", () => String(dran)).replace("__TECHNIK__", () => JSON.stringify(technik().concat(schritte))));
+  const geplant = await planeMitteilungen(), momente = MOMENTE.map(([a, t, x]) => [a, t, x.replace(/ (Noch|Bis Mitternacht) [^.]*\.$/, ""), momentAlter(a)]);
+  await v.loadHTML(SEITE().replace("__MOMENTE__", () => JSON.stringify(momente)).replace("__GEPLANT__", () => JSON.stringify(geplant)).replace("__ZEITEN__", () => JSON.stringify(zeiten)).replace("__DRAN__", () => String(dran)).replace("__TECHNIK__", () => JSON.stringify(technik().concat(schritte))));
   await v.present(true);
 }
 
@@ -512,13 +583,18 @@ button[hidden]{display:none}.pf{font-size:24px;padding:0 0 4px}
 main{padding:14px 20px calc(36px + env(safe-area-inset-bottom))}
 .band{position:relative;height:8px;border-radius:4px;background:linear-gradient(90deg,#7A2E22 11.7%,#8E6A4E 11.7% 45.3%,#B0573C 45.3% 88.2%,#D8C08A 88.2%);margin:8px 0 20px}
 .band i{position:absolute;top:-4px;width:6px;height:16px;border-radius:3px;background:#fff;box-shadow:0 0 0 1px #000a;transform:translateX(-50%)}
+.uhr{background:#ffffff14;border-radius:16px;padding:14px 16px;margin-bottom:20px}.uhr small{display:block;font-size:12px;color:#ffffffc0}.uhr .j{font:700 25px/1.25 Georgia,serif;font-variant-numeric:tabular-nums;margin-bottom:10px}
+.uhr b{font-weight:600}.uhr p+small{margin-top:10px}.uhr #le{font-size:14px;color:#ffffffd9}.uhr.neu{animation:neu 2.5s}@keyframes neu{0%{background:#FFD9A0;color:#000}}
+.uhr summary{margin-top:8px;font-weight:600;font-size:14px;min-height:44px;padding:12px 0 0}#ml div{display:grid;grid-template-columns:106px 1fr;gap:10px;padding:7px 0;border-top:1px solid #ffffff1f;font-size:14px}#ml .weg{opacity:.55}#ml small{font-size:12px}
+.probe{display:inline-flex;align-items:center;height:44px;padding:0 16px;margin:12px 0 6px;border-radius:22px;background:#ffffff2e;color:#fff;text-decoration:none;font:600 15px -apple-system,Inter,sans-serif}#gp{font-size:12px;color:#ffffffc0}
 .werte{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 10px;margin-bottom:8px}.werte span{display:block;font-size:12px;color:#ffffffc0}.werte b{font-size:15px;font-weight:600}
 h2{font-size:14px;color:#FFD9A0;margin:18px 0 2px}main p{margin:0}
 .wiki{display:inline-flex;align-items:center;margin-top:24px;background:#ffffff2e;text-decoration:none}
 summary{min-height:36px;padding:8px 0}#te p{margin:4px 0}footer{margin-top:22px;font-size:12px;color:#ffffff99}
 </style>
 <div class="bild" id="b"><img id="i" alt=""><nav><button id="h" hidden>Heute</button><button class="pf" id="z" aria-label="Frühere Zeit">‹</button><button class="pf" id="v" aria-label="Spätere Zeit">›</button></nav><div class="ueber"><h1 id="t"></h1><p id="w"></p></div></div>
-<main><div class="band"><i id="m"></i></div><div class="werte" id="k"></div><div id="x"></div><a class="wiki" id="l">Mehr auf Wikipedia</a>
+<main><div class="band"><i id="m"></i></div><div class="uhr" id="u"><small>Auf der Erd-Uhr ist es gerade</small><div class="j" id="j"></div><small>Als Nächstes</small><p><b id="nt"></b><br><span id="nz"></span></p><small id="lz"></small><p><b id="lt"></b></p><p id="le"></p>
+<details><summary>Alle großen Momente</summary><div id="ml"></div><a class="probe" href="https://mitteilung.test/">Mitteilung ausprobieren</a><p id="gp"></p></details></div><div class="werte" id="k"></div><div id="x"></div><a class="wiki" id="l">Mehr auf Wikipedia</a>
 <footer>Ein Tag im Jahr entspricht rund 12,5 Millionen Jahren. Viele Werte sind Schätzungen. Die Bilder sind mit KI gemalt.<details><summary>Technik</summary><div id="te"></div></details></footer></main>
 <script>
 const TECHNIK=__TECHNIK__,Z=__ZEITEN__,DRAN=__DRAN__,$=i=>document.getElementById(i);let n=DRAN;
@@ -528,6 +604,18 @@ function zeig(){const s=Z[n];document.body.style.setProperty('--f',s.farbe);$('b
  for(const k of[1,-1])new Image().src=Z[(n+k+Z.length)%Z.length].bild}
 const geh=k=>{n=(n+k+Z.length)%Z.length;zeig()};$('z').onclick=()=>geh(-1);$('v').onclick=()=>geh(1);$('h').onclick=()=>{n=DRAN;zeig()};
 let x0=null,y0=0;const b=$('b');b.ontouchstart=e=>{x0=e.touches[0].clientX;y0=e.touches[0].clientY};b.ontouchend=e=>{if(x0==null)return;const d=e.changedTouches[0].clientX-x0,q=e.changedTouches[0].clientY-y0;x0=null;if(Math.abs(d)>45&&Math.abs(d)>Math.abs(q)*1.5)geh(d<0?1:-1)};
+const M=__MOMENTE__,E=4567,TG=864e5,zwei=v=>String(v).padStart(2,'0'),punkte=v=>String(v).replace(/\B(?=(\d{3})+$)/g,'.');$('gp').textContent=__GEPLANT__+' Zum Ausprobieren antippen und das iPhone gleich sperren, nach 10 Sekunden kommt sie.';
+// Alles in der Uhrzeit an der Wand, als wäre sie UTC
+const wand=()=>{const d=new Date();return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate(),d.getHours(),d.getMinutes(),d.getSeconds(),d.getMilliseconds())};
+const zeit=(y,a)=>{const s=Date.UTC(y,0,1);return Math.round((s+(Date.UTC(y+1,0,1)-s)*(1-a/E))/1000)*1000};
+const text=t=>{const d=new Date(t);return d.getUTCDate()+'. '+['Jan','Feb','März','Apr','Mai','Juni','Juli','Aug','Sep','Okt','Nov','Dez'][d.getUTCMonth()]+', '+zwei(d.getUTCHours())+':'+zwei(d.getUTCMinutes())};
+const bis=ms=>{const s=Math.ceil(ms/1000),t=Math.floor(s/86400),h=Math.floor(s/3600)%24,m=Math.floor(s/60)%60;return t>1?'in '+t+' Tagen':t?'in 1 Tag und '+h+' Std.':h?'in '+h+' Std. '+m+' Min.':m?'in '+m+' Min. '+s%60+' Sek.':'in '+s+(s===1?' Sekunde':' Sekunden')};
+let war=null;function tick(){const w=wand(),y=new Date(w).getUTCFullYear(),s=Date.UTC(y,0,1),alle=[y-1,y,y+1].flatMap(j=>M.map(m=>[zeit(j,m[0]),m])),n=alle.find(x=>x[0]>w),l=alle.filter(x=>x[0]<=w).pop();
+ $('j').textContent='vor '+punkte(Math.round(E*1e6*(1-(w-s)/(Date.UTC(y+1,0,1)-s))))+' Jahren';$('nt').textContent=n[1][1];$('nz').textContent=bis(n[0]-w)+' · '+text(n[0]);
+ if(war===l[0])return;if(war!==null){$('u').classList.remove('neu');void $('u').offsetWidth;$('u').classList.add('neu')}war=l[0];
+ $('lz').textContent='Zuletzt · '+text(l[0])+' · '+l[1][3];$('lt').textContent=l[1][1];$('le').textContent=l[1][2];
+ $('ml').replaceChildren(...M.map(m=>{const z=zeit(y,m[0]),d=document.createElement('div'),a=document.createElement('span'),b=document.createElement('span'),c=document.createElement('b'),e=document.createElement('small');a.textContent=text(z);c.textContent=m[1];e.textContent=m[3];if(z<=w)d.className='weg';b.append(c,e);d.append(a,b);return d}))}
+tick();setInterval(tick,100);
 zeig();TECHNIK.forEach(t=>{const e=document.createElement('p');e.textContent=t;$('te').append(e)});
 </script></html>`; }
 

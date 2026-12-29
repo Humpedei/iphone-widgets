@@ -12,10 +12,11 @@
    "name": "Erdgeschichte",
    "datei": "Erdgeschichte.js",
    "kennung": "ERDGESCHICHTE ALS JAHR:",
-   "version": "2026-12-29 22:51",
-   "neu": "Das Jahr füllt sich: Kalender mit 365 Tagen in ganz groß, sonst eine Monatsleiste",
+   "version": "2026-12-29 23:03",
+   "neu": "Mitteilungen zu den großen Momenten und eine Erd-Uhr. Einmal in Scriptable öffnen und Mitteilungen erlauben",
    "einstellungen": [
-    "BEI_UNS"
+    "BEI_UNS",
+    "MITTEILUNGEN"
    ]
   },
   {

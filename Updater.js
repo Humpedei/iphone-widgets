@@ -7,7 +7,7 @@
 // Die Skripte erkennt er am Inhalt, sie dürfen heißen, wie du willst.
 // Deine Einstellungen oben in den Skripten bleiben. Die alte Fassung wird aufgehoben und lässt sich zurückholen.
 
-const VERSION = "2026-12-29 21:55";
+const VERSION = "2026-12-29 21:57";
 const QUELLE = "https://raw.githubusercontent.com/Humpedei/iphone-widgets/main/", FRISCH = "https://api.github.com/repos/Humpedei/iphone-widgets/contents/";
 
 /* ---------- WO LIEGEN DIE SKRIPTE? ---------- */
@@ -76,7 +76,9 @@ async function los() {
   const wahl = [];
   if (neu.length) wahl.push([neu.length === 1 ? neu[0].name + " aktualisieren" : "Alle " + neu.length + " aktualisieren", () => hole(neu, ziel, alt)]);
   if (fehlen.length) wahl.push([fehlen.length === 1 ? fehlen[0].name + " installieren" : "Fehlende installieren", () => hole(fehlen, ziel, alt)]);
-  if (alt.fm.fileExists(alt.dir)) wahl.push(["Alte Fassungen zurückholen", () => zurueck(alle, alt)]);
+  // Nur anbieten, wenn es zu einem Skript wirklich eine ältere, andere Fassung gibt
+  const alte = []; for (const w of da) { const p = alt.fm.joinPath(alt.dir, w.datei + ".txt"); if (alt.fm.fileExists(p)) { const code = await lies(alt.fm, p); if (code !== w.da[0].code) alte.push([w, code]); } }
+  if (alte.length) wahl.push(["Notfall: alte Fassung zurückholen", () => zurueck(alte)]);
   const i = await frage(neu.length ? "Es gibt Neues" : da.length ? "Alles aktuell" : "Keine Widgets gefunden", stand.join("\n"), wahl.map(x => x[0]));
   if (i >= 0 && wahl[i]) await wahl[i][1]();
 }
@@ -94,12 +96,11 @@ async function hole(liste, ziel, alt) {
   }
   await frage("Fertig", fertig.map(([w]) => w.name + " ist jetzt aktuell").join("\n") + "\n\nDie Widgets auf dem Home-Bildschirm ziehen beim nächsten Neuladen nach.", []);
 }
-async function zurueck(alle, alt) {
-  const da = alle.filter(w => w.da.length && alt.fm.fileExists(alt.fm.joinPath(alt.dir, w.datei + ".txt")));
-  const i = await frage("Alte Fassung zurückholen", "Die jetzige wird dabei ersetzt.", da.map(w => w.name));
-  if (i < 0 || !da[i]) return;
-  const code = await lies(alt.fm, alt.fm.joinPath(alt.dir, da[i].datei + ".txt")); da[i].da.forEach(x => x.fm.writeString(x.pfad, code));
-  await frage("Fertig", da[i].name + " ist wieder auf dem alten Stand.", []);
+async function zurueck(alte) {
+  const i = await frage("Alte Fassung zurückholen", "Nur nötig, wenn nach einem Update etwas nicht mehr geht. Welches Skript soll wieder so sein wie vorher?", alte.map(([w]) => w.name));
+  if (i < 0 || !alte[i]) return;
+  const [w, code] = alte[i]; w.da.forEach(x => x.fm.writeString(x.pfad, code));
+  await frage("Fertig", w.name + " ist wieder auf dem alten Stand. Der Updater bietet die neue Fassung beim nächsten Start wieder an.", []);
 }
 
 try { await los(); } catch (e) { await frage("Das hat nicht geklappt", String(e.message || e) + "\n\nUpdater " + VERSION + "\n" + (pfad || "Speicherort unbekannt"), []); }

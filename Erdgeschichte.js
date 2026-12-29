@@ -17,7 +17,7 @@ const BEI_UNS = true;
 
 /* ---------- AB HIER NICHTS ÄNDERN ---------- */
 
-const VERSION = "2026-12-29 21:11";
+const VERSION = "2026-12-29 22:51";
 
 /* ---------- GEMEINSAMER KERN: Größe, Tippen, Speicher, Protokoll ---------- */
 
@@ -348,14 +348,31 @@ function zuschneiden(bild, f, B, H) {
   return c.getImage();
 }
 
-// Das Jahr als Gesteinsband: Hadaikum, Archaikum, Proterozoikum und die Zeit der Tiere. Die Marke steht bei der gezeigten Zeit.
-function band(b, wo) {
-  const c = new DrawContext(); c.size = new Size(b, 16); c.opaque = false; c.respectScreenScale = true;
-  let x = 0;
-  [[536, "#7A2E22"], [1531, "#8E6A4E"], [1961.2, "#B0573C"], [538.8, "#D8C08A"]].forEach(([teil, farbe]) => { const n = b * teil / EARTH; c.setFillColor(new Color(farbe)); c.fillRect(new Rect(x, 4, n, 8)); x += n; });
-  const m = (b - 7) * (1 - wo / EARTH);
-  const strich = (farbe, x, y, bb, h) => { const p = new Path(); p.addRoundedRect(new Rect(x, y, bb, h), bb / 2, bb / 2); c.addPath(p); c.setFillColor(new Color(farbe)); c.fillPath(); };
-  strich("#1A1A1A", m, 0, 7, 16); strich("#FFFFFF", m + 1, 1, 5, 14);
+// Das Jahr in Tagen: was vorbei ist, leuchtet, der gezeigte Tag ist weiß. Farben: Hadaikum, Archaikum, Proterozoikum und die Zeit der Tiere.
+const GRUND = new Color("#080A0C", 0.4), TAGE = heute.days, MONATSANFANG = Array.from({ length: 13 }, (_, m) => Math.round((Date.UTC(heute.p.year, m, 1) - Date.UTC(heute.p.year, 0, 1)) / DAY));
+function tagVon(alt) { return Math.max(0, Math.min(TAGE - 1, Math.floor((1 - alt / EARTH) * TAGE))); }
+function tagFarbe(i, vorbei) { const v = (i + 0.5) / TAGE * EARTH; return new Color(v < 536 ? "#A8584A" : v < 2067 ? "#B39A80" : v < 4028.2 ? "#D07F66" : "#EAD9A8", vorbei ? 1 : 0.3); }
+function rund(c, x, y, b, h, r, farbe) { const p = new Path(); p.addRoundedRect(new Rect(x, y, b, h), r, r); c.addPath(p); c.setFillColor(farbe); c.fillPath(); }
+function leer(b, h) { const c = new DrawContext(); c.size = new Size(b, h); c.opaque = false; c.respectScreenScale = true; return c; }
+// Nur in ganz groß, sonst ist kein Platz: jede Spalte ist eine Woche ab Montag, jedes Kästchen ein Tag
+function kalender(b, tag) {
+  const s = (b - 2) / 54, k = s - 1.2, c = leer(b, Math.ceil(7 * s + 15)), los = (new Date(Date.UTC(heute.p.year, 0, 1)).getUTCDay() + 6) % 7, ort = i => [1 + Math.floor((i + los) / 7) * s, 1.5 + (i + los) % 7 * s];
+  for (let i = 0; i < TAGE; i++) { const [x, y] = ort(i); if (i > tag) rund(c, x, y, k, k, 1.1, GRUND); if (i !== tag) rund(c, x, y, k, k, 1.1, tagFarbe(i, i < tag)); }
+  const [x, y] = ort(tag); rund(c, x - 1.5, y - 1.5, k + 3, k + 3, 2, new Color("#141414")); rund(c, x - 0.8, y - 0.8, k + 1.6, k + 1.6, 1.6, new Color("#FFFFFF"));
+  c.setFont(Font.systemFont(9)); c.setTextColor(WEICH); c.setTextAlignedLeft();
+  for (let m = 0; m < 12; m++) c.drawTextInRect(MONTHS[m].slice(0, 3), new Rect(1 + Math.ceil((MONATSANFANG[m] + los) / 7) * s, 7 * s + 2, 26, 12));
+  return c.getImage();
+}
+// Alle anderen Größen: 12 Monate, bis zum gezeigten Tag gefüllt
+function monate(b, tag, namen) {
+  const c = leer(b, namen ? 27 : 16), X = i => i / TAGE * b;
+  for (let m = 0; m < 12; m++) {
+    const von = MONATSANFANG[m], bis = MONATSANFANG[m + 1], x0 = X(von), n = (X(bis) - x0 - 1.5) / (bis - von);
+    if (bis > tag + 1) { const i = Math.max(von, tag + 1); c.setFillColor(GRUND); c.fillRect(new Rect(x0 + (i - von) * n, 3, (bis - i) * n, 10)); }
+    for (let i = von; i < bis; i++) { c.setFillColor(tagFarbe(i, i <= tag)); c.fillRect(new Rect(x0 + (i - von) * n, 3, n, 10)); }
+    if (namen) { const dran = tag >= von && tag < bis; c.setFont(dran ? Font.boldSystemFont(10) : Font.systemFont(10)); c.setTextColor(dran ? WEISS : WEICH); c.setTextAlignedCenter(); c.drawTextInRect(MONTHS[m][0], new Rect(x0, 15, X(bis) - x0, 12)); }
+  }
+  const x = Math.max(0, Math.min(b - 5, X(tag + 0.5) - 2.5)); rund(c, x, 0, 5, 16, 2.5, new Color("#141414")); rund(c, x + 1, 1, 3, 14, 1.5, new Color("#FFFFFF"));
   return c.getImage();
 }
 
@@ -409,7 +426,7 @@ async function baueWidget(f) {
   const o = w.addStack(); o.layoutVertically(); o.size = new Size(innen, hoehe); tippbar(o, hinten ? "Bild zeigen" : "Infos zeigen", hinten ? "vorne" : "hinten");
   const zeile = was => { const q = o.addStack(); q.centerAlignContent(); was(q); q.addSpacer(); };
   if (hinten) rueckseite(o, zeile, f, s, x, alt, serif, hoehe); else vorderseite(o, zeile, f, s, x, alt, datum, serif);
-  const streifen = (ziel, breite) => { const b = ziel.addImage(band(breite, alt)); b.imageSize = new Size(breite, 16); };
+  const streifen = (ziel, breite) => { const jahr = f === "hoch" ? kalender(breite, tagVon(alt)) : monate(breite, tagVon(alt), !klein), b = ziel.addImage(jahr); b.imageSize = jahr.size; };
   if (!hinten && !bild) { zeile(q => schreib(q, "Bild lädt nicht", Font.systemFont(10), WEICH)); o.addSpacer(2); }
   if (klein) { w.addSpacer(4); const q = w.addStack(); q.centerAlignContent(); q.size = new Size(innen, K); if (!hinten) streifen(q, innen - K - 8); q.addSpacer(); drehen(q); }
   else if (!hinten) streifen(o, innen);

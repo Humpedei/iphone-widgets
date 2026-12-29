@@ -12,8 +12,8 @@
    "name": "Erdgeschichte",
    "datei": "Erdgeschichte.js",
    "kennung": "ERDGESCHICHTE ALS JAHR:",
-   "version": "2026-12-29 21:11",
-   "neu": "Umdrehen mit eigenem Knopf",
+   "version": "2026-12-29 22:51",
+   "neu": "Das Jahr füllt sich: Kalender mit 365 Tagen in ganz groß, sonst eine Monatsleiste",
    "einstellungen": [
     "BEI_UNS"
    ]

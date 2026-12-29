@@ -4,20 +4,55 @@
 
 // UPDATER: holt neue Fassungen der Widgets von GitHub.
 // In Scriptable antippen. Er zeigt, was neu ist, und fragt, bevor er etwas ändert.
+// Die Skripte erkennt er am Inhalt, sie dürfen heißen, wie du willst.
 // Deine Einstellungen oben in den Skripten bleiben. Die alte Fassung wird aufgehoben und lässt sich zurückholen.
 
-const VERSION = "2026-12-29 21:11";
+const VERSION = "2026-12-29 21:51";
 const QUELLE = "https://raw.githubusercontent.com/Humpedei/iphone-widgets/main/";
 
-const inCloud = /Mobile Documents|iCloud/i.test(module.filename), fm = inCloud ? FileManager.iCloud() : FileManager.local();
-const ORDNER = module.filename.slice(0, module.filename.lastIndexOf("/")), ALT = fm.joinPath(ORDNER, "alte-fassungen");
+/* ---------- WO LIEGEN DIE SKRIPTE? ---------- */
+
+const pfad = String((typeof module !== "undefined" && module.filename) || "").replace(/^file:\/\//, ""), vonHier = pfad.slice(0, pfad.lastIndexOf("/"));
+// Scriptable legt Skripte in iCloud ab, wenn das eingeschaltet ist, sonst auf dem iPhone. Seit 1.8 gibt es auch Ordner. Darum überall nachsehen.
+const orte = [];
+function ort(fm, dir, art) { if (fm && dir && !orte.some(o => gleich(o.dir, dir))) orte.push({ fm, dir, art, skripte: 0 }); }
+function gleich(a, b) { const k = p => p.replace(/^\/private/, "").replace(/\/+$/, ""); return k(a) === k(b); }
+let wolke = null; try { wolke = FileManager.iCloud(); wolke.documentsDirectory(); } catch (e) { wolke = null; }
+const lokal = FileManager.local(), inWolke = /Mobile Documents|iCloud/i.test(pfad);
+if (wolke) ort(wolke, wolke.documentsDirectory(), "iCloud");
+ort(lokal, lokal.documentsDirectory(), "auf dem iPhone");
+ort(inWolke && wolke ? wolke : lokal, vonHier, "neben dem Updater");
+
+async function lies(fm, p) { if (fm !== lokal) await fm.downloadFileFromiCloud(p); return fm.readString(p); }
+async function sammle(o, dir, tiefe, alle) {
+  let namen = []; try { namen = o.fm.listContents(dir); } catch (e) { return; }
+  for (let n of namen) {
+    if (/^(alte-fassungen|widget-daten)$/.test(n)) continue;
+    n = n.replace(/^\.(.+)\.icloud$/, "$1");   // liegt noch in der Wolke und wird gleich geladen
+    const p = o.fm.joinPath(dir, n);
+    if (/\.js$/i.test(n)) {
+      if (alle.some(x => gleich(x.pfad, p))) continue;
+      o.skripte++;
+      try { alle.push({ fm: o.fm, dir, pfad: p, name: n.replace(/\.js$/i, ""), code: await lies(o.fm, p) }); } catch (e) {}
+    } else if (tiefe > 0 && !/\./.test(n)) { let ordner = false; try { ordner = o.fm.isDirectory(p); } catch (e) {} if (ordner) await sammle(o, p, tiefe - 1, alle); }
+  }
+}
+async function finde(liste) {
+  const alle = []; for (const o of orte) await sammle(o, o.dir, 2, alle);
+  return liste.map(w => {
+    const amInhalt = alle.filter(x => x.code && x.code.slice(0, 3000).includes("\n// " + w.kennung)), amNamen = alle.filter(x => x.name.replace(/ \d+$/, "").toLowerCase() === w.name.toLowerCase());
+    return Object.assign({ da: amInhalt.length ? amInhalt : amNamen }, w);
+  });
+}
+
+/* ---------- LADEN UND SCHREIBEN ---------- */
 
 async function text(url) {
   const r = new Request(url + "?t=" + Date.now()); r.timeoutInterval = 15;
-  const t = await r.loadString(); if (r.response.statusCode !== 200) throw new Error("GitHub antwortet mit Fehler " + r.response.statusCode); return t;
+  const t = await r.loadString(); if (r.response.statusCode !== 200) throw new Error("GitHub antwortet mit Fehler " + r.response.statusCode + "."); return t;
 }
-async function datei(name) { const p = fm.joinPath(ORDNER, name); if (!fm.fileExists(p)) return null; if (inCloud) await fm.downloadFileFromiCloud(p); return fm.readString(p); }
 function version(code) { const m = /^const VERSION = "([^"]+)";/m.exec(code || ""); return m ? m[1] : ""; }
+function veraltet(x, w) { const v = version(x.code); return !/^\d{4}-/.test(v) || v < w.version; }
 // Nimmt die Werte der Einstellungen aus der alten Fassung mit, sonst nichts
 function mitEinstellungen(neu, alt, namen) {
   for (const n of namen || []) { const muster = new RegExp("^const " + n + " = (.*);", "m"), a = muster.exec(alt || ""); if (a && /^(true|false|-?[\d.]+|"[^"\n]*")$/.test(a[1])) neu = neu.replace(muster, () => "const " + n + " = " + a[1] + ";"); }
@@ -26,37 +61,43 @@ function mitEinstellungen(neu, alt, namen) {
 async function frage(titel, inhalt, knoepfe) { const a = new Alert(); a.title = titel; a.message = inhalt; knoepfe.forEach(k => a.addAction(k)); a.addCancelAction(knoepfe.length ? "Abbrechen" : "OK"); return a.presentAlert(); }
 
 async function los() {
-  const liste = JSON.parse(await text(QUELLE + "liste.json")).widgets, neu = [], stand = [];
-  for (const w of liste) {
-    const alt = await datei(w.datei), v = version(alt);
-    if (alt == null) stand.push(w.name + ": nicht installiert"); else if (!/^\d{4}-/.test(v) || v < w.version) { neu.push(Object.assign({ alt }, w)); stand.push(w.name + ": neu" + (w.neu ? ". " + w.neu : "")); } else stand.push(w.name + ": aktuell");
-  }
-  const fehlen = []; for (const w of liste) if ((await datei(w.datei)) == null) fehlen.push(w);
+  const alle = await finde(JSON.parse(await text(QUELLE + "liste.json")).widgets), da = alle.filter(w => w.da.length), fehlen = alle.filter(w => !w.da.length), neu = da.filter(w => w.da.some(x => veraltet(x, w)));
+  const erster = da.length ? da[0].da[0] : null, ziel = erster || (vonHier && orte.some(o => gleich(o.dir, vonHier) && o.skripte) ? { fm: inWolke && wolke ? wolke : lokal, dir: vonHier } : { fm: orte[0].fm, dir: orte[0].dir });
+  const alt = { fm: ziel.fm, dir: ziel.fm.joinPath(ziel.dir, "alte-fassungen") };
+  const stand = alle.map(w => w.name + (w.da.length && w.da[0].name !== w.name ? " (bei dir „" + w.da.map(x => x.name).join("“, „") + "“)" : "") + ": " + (!w.da.length ? "nicht gefunden" : neu.includes(w) ? "neu" + (w.neu ? ". " + w.neu : "") : "aktuell"));
+  if (!da.length) stand.push("", "Gesucht in:", ...orte.map(o => o.art + ": " + o.skripte + " Skripte"), "Updater liegt in: " + (pfad || "unbekannt"));
   const wahl = [];
-  if (neu.length) wahl.push([neu.length === 1 ? neu[0].name + " aktualisieren" : "Alle " + neu.length + " aktualisieren", () => hole(neu)]);
-  if (fehlen.length) wahl.push(["Fehlende installieren", () => hole(fehlen)]);
-  if (fm.fileExists(ALT)) wahl.push(["Alte Fassungen zurückholen", zurueck]);
-  const i = await frage(neu.length ? "Es gibt Neues" : "Alles aktuell", stand.join("\n"), wahl.map(x => x[0]));
+  if (neu.length) wahl.push([neu.length === 1 ? neu[0].name + " aktualisieren" : "Alle " + neu.length + " aktualisieren", () => hole(neu, ziel, alt)]);
+  if (fehlen.length) wahl.push([fehlen.length === 1 ? fehlen[0].name + " installieren" : "Fehlende installieren", () => hole(fehlen, ziel, alt)]);
+  if (alt.fm.fileExists(alt.dir)) wahl.push(["Alte Fassungen zurückholen", () => zurueck(alle, alt)]);
+  const i = await frage(neu.length ? "Es gibt Neues" : da.length ? "Alles aktuell" : "Keine Widgets gefunden", stand.join("\n"), wahl.map(x => x[0]));
   if (i >= 0 && wahl[i]) await wahl[i][1]();
 }
-async function hole(liste) {
+async function hole(liste, ziel, alt) {
   // Erst alles laden und prüfen, dann schreiben. So bleibt nie ein halbes Skript zurück.
   const fertig = [];
   for (const w of liste) {
     const code = await text(QUELLE + encodeURIComponent(w.datei));
-    if (!code.startsWith("// Variables used by Scriptable.") || version(code) !== w.version) throw new Error(w.name + " kam nicht vollständig an. Es wurde nichts geändert.");
-    fertig.push([w, mitEinstellungen(code, w.alt, w.einstellungen)]);
+    if (!code.startsWith("// Variables used by Scriptable.") || version(code) !== w.version || !code.trimEnd().endsWith(";")) throw new Error(w.name + " kam nicht vollständig an. Es wurde nichts geändert.");
+    fertig.push([w, code]);
   }
-  if (!fm.fileExists(ALT)) fm.createDirectory(ALT, true);
-  for (const [w, code] of fertig) { if (w.alt) fm.writeString(fm.joinPath(ALT, w.datei + ".txt"), w.alt); fm.writeString(fm.joinPath(ORDNER, w.datei), code); }
+  if (!alt.fm.fileExists(alt.dir)) alt.fm.createDirectory(alt.dir, true);
+  for (const [w, code] of fertig) {
+    if (w.da.length) alt.fm.writeString(alt.fm.joinPath(alt.dir, w.datei + ".txt"), w.da[0].code);
+    for (const x of w.da.length ? w.da : [{ fm: ziel.fm, pfad: ziel.fm.joinPath(ziel.dir, w.datei), code: "" }]) {
+      const inhalt = mitEinstellungen(code, x.code, w.einstellungen); x.fm.writeString(x.pfad, inhalt);
+      if (x.fm.readString(x.pfad) !== inhalt) throw new Error(w.name + " ließ sich nicht speichern.");
+    }
+  }
   await frage("Fertig", fertig.map(([w]) => w.name + ": " + w.version).join("\n") + "\n\nDie Widgets auf dem Home-Bildschirm ziehen beim nächsten Neuladen nach.", []);
 }
-async function zurueck() {
-  const namen = fm.listContents(ALT).filter(n => /\.js\.txt$/.test(n)), i = await frage("Alte Fassung zurückholen", "Die jetzige wird dabei ersetzt.", namen.map(n => n.replace(".js.txt", "")));
-  if (i < 0 || !namen[i]) return;
-  fm.writeString(fm.joinPath(ORDNER, namen[i].replace(".txt", "")), fm.readString(fm.joinPath(ALT, namen[i])));
-  await frage("Fertig", namen[i].replace(".js.txt", "") + " ist wieder auf dem alten Stand.", []);
+async function zurueck(alle, alt) {
+  const da = alle.filter(w => w.da.length && alt.fm.fileExists(alt.fm.joinPath(alt.dir, w.datei + ".txt")));
+  const i = await frage("Alte Fassung zurückholen", "Die jetzige wird dabei ersetzt.", da.map(w => w.name));
+  if (i < 0 || !da[i]) return;
+  const code = await lies(alt.fm, alt.fm.joinPath(alt.dir, da[i].datei + ".txt")); da[i].da.forEach(x => x.fm.writeString(x.pfad, code));
+  await frage("Fertig", da[i].name + " ist wieder auf dem alten Stand.", []);
 }
 
-try { await los(); } catch (e) { await frage("Das hat nicht geklappt", String(e.message || e), []); }
+try { await los(); } catch (e) { await frage("Das hat nicht geklappt", String(e.message || e) + "\n\nUpdater " + VERSION + "\n" + (pfad || "Speicherort unbekannt"), []); }
 Script.complete();

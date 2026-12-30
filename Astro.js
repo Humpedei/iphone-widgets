@@ -11,7 +11,7 @@
 
 /* ---------- AB HIER NICHTS ÄNDERN ---------- */
 
-const VERSION = "2026-12-30 20:58";
+const VERSION = "2026-12-30 23:49";
 
 /* ---------- GEMEINSAMER KERN: Größe, Tippen, Speicher, Protokoll ---------- */
 
@@ -190,7 +190,7 @@ function malHimmel(p, B, H, o) {
   for (const name of ["Venus", "Jupiter", "Saturn", "Mars", "Merkur"]) {
     const x = planet(name, o.t), w = hoehe(x, o.t, o.ort); if (w.h < 0 || h > (x.hell < -1.5 ? 0 : -6)) continue; const q = auf(w.h, w.az); if (!drin(q)) continue; const g = Math.max(2.2, 3.1 - x.hell * 0.35);
     p.kreis(q[0], q[1], g * 2.6, g * 2.6, PFARBE[name], 0.18); p.kreis(q[0], q[1], g, g, PFARBE[name], 1); p.kreis(q[0], q[1], g * 0.5, g * 0.5, "#FFFFFF", 0.6); felder.push([q[0], q[1], 12, 12]);
-    if (o.namen) { const br = name.length * o.s * 0.62, wo = [[0, g + 9], [0, -g - 8], [br / 2 + g + 5, 0], [-br / 2 - g - 5, 0]].find(([u, v]) => q[1] + v < o.y0 - 4 && frei(q[0] + u, q[1] + v, br, o.s + 2)); if (wo) { p.schrift(name, q[0] + wo[0], q[1] + wo[1], o.s, "#FFE3A8", 1); felder.push([q[0] + wo[0], q[1] + wo[1], br, o.s + 2]); } }
+    if (o.namen) { const br = name.length * o.s * 0.62, wo = [[0, g + 9], [0, -g - 8], [br / 2 + g + 5, 0], [-br / 2 - g - 5, 0]].find(([u, v]) => q[1] + v < o.y0 - 4 && q[0] + u > br / 2 + 3 && q[0] + u < B - br / 2 - 3 && frei(q[0] + u, q[1] + v, br, o.s + 2)); if (wo) { p.schrift(name, q[0] + wo[0], q[1] + wo[1], o.s, "#FFE3A8", 1); felder.push([q[0] + wo[0], q[1] + wo[1], br, o.s + 2]); } }
   }
   if (o.namen && dunkel > 0.6 && o.bildnamen) for (const x of himmelsliste().bilder) { if (!x.name || !x.mitte) continue; const [u, v] = x.mitte, br = x.name.length * (o.s - 1) * 0.6; if (u < br / 2 + 4 || u > B - br / 2 - 4 || v > o.y0 - 14 || v < o.bildnamen) continue; const y = [v, v + 11, v - 11].find(z => frei(u, z, br, o.s)); if (y == null) continue; p.schrift(x.name, u, y, o.s - 1, "#A9C0F5", 0.62 * dunkel); felder.push([u, y, br, o.s]); }
   // Landschaft
@@ -478,11 +478,11 @@ const WEISS = new Color("#FFFFFF"), GRAU = new Color("#FFFFFF", 0.78), GOLD = ne
 const REIHE = ["sonne", "planeten", "mond", "himmel"], SYMBOL = { sonne: "sun.max.fill", planeten: "circle.circle", mond: "moon.fill", himmel: "sparkles" };
 
 // Wo das Bild je Größe sitzt. unten = so viel Platz brauchen Texte und Tasten
-function maleAnsicht(art, f, B, H, unten, t, ort, filter, foto) {
+function maleAnsicht(art, f, B, H, unten, t, ort, filter, foto, az) {
   const m = Math.min(2, Math.sqrt(470000 / (B * H))), c = new DrawContext(); c.size = new Size(Math.round(B * m), Math.round(H * m)); c.opaque = true; c.respectScreenScale = false;
   const p = stift(c, m, foto), klein = f === "small", mittel = f === "medium", hoch = f === "hoch", seite = mittel ? H / 2 + 4 : B / 2, frei = H - unten, ruhig = mittel ? [H, H] : [B, frei];
   if (art === "sonne") malSonne(p, B, H, { f: filter, da: !!foto, x: mittel ? H / 2 + 6 : B / 2, y: klein ? frei / 2 + 6 : mittel ? H / 2 : hoch ? frei / 2 + 14 : frei / 2 + 16, r: klein ? 50 : mittel ? 74 : hoch ? Math.min(B * 0.37, frei / 2 - 34) : frei / 2 - 26, unten: mittel ? 0 : frei + (klein ? 8 : 4), rechts: mittel ? H + 26 : 0, oben: klein || mittel ? 0 : 64 });
-  else if (art === "himmel") malHimmel(p, B, H, { t, ort, mx: B / 2, y0: frei - (klein || mittel ? 0 : 6), r: B / 2 / (klein ? 1.15 : 1.8), az: 180, grenze: klein ? 3 : mittel ? 3.4 : hoch ? 4 : 3.7, namen: !klein, bildnamen: klein || mittel ? 0 : 62, s: klein ? 8 : 9.5, kompass: klein || mittel ? 11 : 13, mond: klein ? 8 : 9 });
+  else if (art === "himmel") malHimmel(p, B, H, { t, ort, mx: B / 2, y0: frei - (klein || mittel ? 0 : 6), r: B / 2 / (klein ? 1.15 : 1.8), az, grenze: klein ? 3 : mittel ? 3.4 : hoch ? 4 : 3.7, namen: !klein, bildnamen: klein || mittel ? 0 : 62, s: klein ? 8 : 9.5, kompass: klein || mittel ? 11 : 13, mond: klein ? 8 : 9 });
   else if (art === "mond") malMond(p, B, H, { t, ort, ruhig, x: seite, y: klein ? frei / 2 + 4 : mittel ? H / 2 : hoch ? 158 : frei / 2 + 12, r: klein ? frei / 2 - 8 : mittel ? H / 2 - 18 : hoch ? 112 : frei / 2 - 26, woche: hoch ? frei - 46 : 0 });
   else if (art === "planeten") malPlaneten(p, B, H, { t, ruhig, x: seite, y: klein ? frei / 2 + 2 : mittel ? H / 2 : hoch ? frei / 2 + 24 : frei / 2 + 8, r: klein ? frei / 2 - 3 : mittel ? H / 2 - 8 : hoch ? Math.min(B / 2 - 12, frei / 2 - 28) : frei / 2 - 10, namen: !klein && !mittel, obenFrei: 50, s: 9 });
   else malErde(p, B, H, { t, ort, ruhig, lat: ort.lat * 0.55, lon: ort.lon, x: seite, y: klein ? frei / 2 + 4 : mittel ? H / 2 : hoch ? frei / 2 + 24 : frei / 2 + 12, r: klein ? frei / 2 - 7 : mittel ? H / 2 - 16 : hoch ? Math.min(B / 2 - 30, frei / 2 - 36) : frei / 2 - 24 });
@@ -491,9 +491,10 @@ function maleAnsicht(art, f, B, H, unten, t, ort, filter, foto) {
 
 async function baueWidget(f) {
   const ort = await meinOrt(), wunsch = (/himmel|mond|planeten|sonne(?!nsys)/.exec(String(args.widgetParameter || "").toLowerCase().replace("sonnensystem", "planeten")) || ["sonne"])[0], a = aktion() || "";
-  // Die Ansicht bleibt, bis du eine andere antippst. Die verschobene Zeit springt nach 5 Minuten zurück auf jetzt.
-  const z = zustand({ art: wunsch, schritt: 0, seit: 0, filter: 0 }, 1e7), st = z.wert; if (!REIHE.includes(st.art)) st.art = wunsch; if (jetzt - st.seit > 5 * MIN) st.schritt = 0;
-  if (a.startsWith("ansicht-") && ARTEN[a.slice(8)]) { st.art = a.slice(8); st.schritt = 0; } if (a.startsWith("zeit-")) { st.schritt = Math.max(-400, Math.min(400, Number(a.slice(5)) || 0)); st.seit = jetzt; } if (a.startsWith("filter-")) st.filter = (Number(a.slice(7)) || 0) % FILTER.length; z.sichern();
+  // Ansicht und Blickrichtung bleiben, bis du etwas anderes antippst. Die verschobene Zeit springt nach 5 Minuten zurück auf jetzt.
+  const z = zustand({ art: wunsch, schritt: 0, seit: 0, filter: 0, blick: 180 }, 1e7), st = z.wert; if (!REIHE.includes(st.art)) st.art = wunsch; if (jetzt - st.seit > 5 * MIN) st.schritt = 0;
+  if (a.startsWith("ansicht-") && ARTEN[a.slice(8)]) { st.art = a.slice(8); st.schritt = 0; } if (a.startsWith("zeit-")) { st.schritt = Math.max(-400, Math.min(400, Number(a.slice(5)) || 0)); st.seit = jetzt; } if (a.startsWith("filter-")) st.filter = (Number(a.slice(7)) || 0) % FILTER.length; if (a.startsWith("blick-")) st.blick = rund(Number(a.slice(6)) || 0); if (!Number.isFinite(st.blick)) st.blick = 180; z.sichern();
+  const az = st.blick, links = "blick-" + rund(az - 45), rechts = "blick-" + rund(az + 45);
   const art = st.art, was = ARTEN[art], t = jetzt + st.schritt * was.schritt, w = new ListWidget(), filter = st.filter || 0, sonnig = art === "sonne", bilder = f.startsWith("accessory") ? null : await holeSonne(filter, sonnig), datei = pfadZu("sonne-" + FILTER[filter].k + ".jpg"), foto = sonnig && lager.fileExists(datei) ? lager.readImage(datei) : null, i = sonnig && bilder ? sonnentexte(bilder, filter, jetzt) : infos(sonnig ? "mond" : art, t, ort); w.refreshAfterDate = new Date(jetzt + 15 * MIN);
 
   if (f.startsWith("accessory")) {
@@ -502,10 +503,15 @@ async function baueWidget(f) {
     if (f === "accessoryCircular") w.addAccessoryWidgetBackground = true; teile.forEach(([x, s]) => { const q = w.addText(x); q.font = s; q.lineLimit = 1; q.minimumScaleFactor = 0.6; if (f === "accessoryCircular") q.centerAlignText(); }); return w;
   }
   const [B, H] = masse(f), rand = 14, innen = B - 2 * rand, klein = f === "small", mittel = f === "medium", hoch = f === "hoch", unten = klein ? (art === "himmel" ? 58 : 48) : mittel ? (art === "himmel" ? 56 : 0) : hoch ? 122 + 22 + i.liste.length * 19 : 122;
-  w.backgroundImage = maleAnsicht(art, f, B, H, unten, t, ort, filter, foto); w.setPadding(klein ? 10 : mittel ? 8 : rand, rand, klein ? 10 : mittel ? 8 : rand, rand);
+  w.backgroundImage = maleAnsicht(art, f, B, H, unten, t, ort, filter, foto, az); w.setPadding(klein ? 10 : mittel ? 8 : rand, rand, klein ? 10 : mittel ? 8 : rand, rand);
   const zeile = (ziel, x, s, farbe, k) => { const q = ziel.addStack(); q.centerAlignContent(); schreib(q, x, s, farbe, k || 0.7); q.addSpacer(); };
   const dunkel = new Color("#000000", 0.35), tasten = (ziel, K, luecke) => REIHE.forEach((x, j) => { if (j) ziel.addSpacer(luecke); knopf(ziel, SYMBOL[x], ARTEN[x].name, "ansicht-" + x, K, false, x === art ? new Color("#FFFFFF", 0.36) : dunkel); });
-  const folge = (filter + 1) % FILTER.length, zeiten = (ziel, K) => { if (sonnig) { knopf(ziel, "chevron.left", "Vorige Aufnahme", "filter-" + (filter + FILTER.length - 1) % FILTER.length, K, false, dunkel); ziel.addSpacer(6); knopf(ziel, "chevron.right", "Nächste Aufnahme", "filter-" + folge, K, false, dunkel); return; } knopf(ziel, "chevron.left", "Eine Stufe zurück", "zeit-" + (st.schritt - 1), K, false, dunkel); ziel.addSpacer(6); knopf(ziel, "arrow.uturn.backward", "Jetzt", "zeit-0", K, st.schritt === 0, dunkel); ziel.addSpacer(6); knopf(ziel, "chevron.right", "Eine Stufe weiter", "zeit-" + (st.schritt + 1), K, false, dunkel); };
+  const folge = (filter + 1) % FILTER.length, zeiten = (ziel, K) => { if (sonnig) { knopf(ziel, "chevron.left", "Vorige Aufnahme", "filter-" + (filter + FILTER.length - 1) % FILTER.length, K, false, dunkel); ziel.addSpacer(6); knopf(ziel, "chevron.right", "Nächste Aufnahme", "filter-" + folge, K, false, dunkel); return; }
+    if (art === "himmel") {   // Pfeile drehen den Kopf, die Uhrzeit hat eigene Tasten. Vorher verschoben die Pfeile die Zeit, und die Sterne liefen gefühlt falsch herum
+      const wort = (x, name, id) => { const s = ziel.addStack(); s.size = new Size(K, K); s.cornerRadius = K / 2; s.centerAlignContent(); tippbar(s, name, id, dunkel); schreib(s, x, Font.boldSystemFont(11), WEISS, 0.7); };
+      knopf(ziel, "chevron.left", "Nach links schauen", links, K, false, dunkel); ziel.addSpacer(6); knopf(ziel, "chevron.right", "Nach rechts schauen", rechts, K, false, dunkel); ziel.addSpacer(12); wort("−1 h", "Eine Stunde früher", "zeit-" + (st.schritt - 1)); ziel.addSpacer(6); wort("+1 h", "Eine Stunde später", "zeit-" + (st.schritt + 1)); return;
+    }
+    knopf(ziel, "chevron.left", "Eine Stufe zurück", "zeit-" + (st.schritt - 1), K, false, dunkel); ziel.addSpacer(6); knopf(ziel, "arrow.uturn.backward", "Jetzt", "zeit-0", K, st.schritt === 0, dunkel); ziel.addSpacer(6); knopf(ziel, "chevron.right", "Eine Stufe weiter", "zeit-" + (st.schritt + 1), K, false, dunkel); };
   const lang = art === "planeten" || art === "mond", zeit = sonnig ? FILTER[filter].name + ", " + aufnahme(bilder.bild[FILTER[filter].k], jetzt).replace("Aufnahme ", "") : (st.schritt || !lang ? TAGE[new Date(t).getDay()] + ", " : "") + datum(t) + (art === "planeten" && st.schritt ? " " + new Date(t).getFullYear() : "") + (lang ? "" : ", " + uhr(t) + " Uhr"), zfarbe = st.schritt ? GOLD : GRAU;
 
   if (klein) { // ein Tipp zeigt die nächste Ansicht
@@ -513,8 +519,9 @@ async function baueWidget(f) {
     zeile(o, i.titel.replace(/ sind zu sehen| ist uns am nächsten/, ""), Font.boldSystemFont(13), WEISS, 0.6); zeile(o, sonnig ? FILTER[filter].name : art === "himmel" ? "Himmel um " + uhr(t) : art === "mond" ? i.zeilen[0].split(" · ")[0] : art === "planeten" ? "am nächsten: " + i.zeilen[0].split(" entfernt")[0] : uhr(t) + " Uhr", Font.systemFont(11), GRAU, 0.7); return w;
   }
   if (mittel && art === "himmel") {
-    w.addSpacer(); const o = w.addStack(); o.size = new Size(innen, 30); o.centerAlignContent(); const l = o.addStack(); l.layoutVertically(); l.size = new Size(innen - 4 * 28 - 3 * 5 - 8, 30);
-    zeile(l, i.titel, Font.semiboldSystemFont(12), WEISS, 0.6); zeile(l, "Blick nach Süden, " + uhr(t) + " Uhr", Font.systemFont(10), GRAU, 0.7); o.addSpacer(); tasten(o, 28, 5); return w;
+    const h = w.addStack(); h.size = new Size(innen, H - 16 - 34); for (const [name, id] of [["Nach links schauen", links], ["Nach rechts schauen", rechts]]) { const s = h.addStack(); s.size = new Size(innen / 2, H - 16 - 34); tippbar(s, name, id); s.addSpacer(); }
+    w.addSpacer(4); const o = w.addStack(); o.size = new Size(innen, 30); o.centerAlignContent(); const l = o.addStack(); l.layoutVertically(); l.size = new Size(innen - 4 * 28 - 3 * 5 - 8, 30);
+    zeile(l, i.titel, Font.semiboldSystemFont(12), WEISS, 0.6); zeile(l, "Blick nach " + himmelswort(az) + ", " + uhr(t) + " Uhr", Font.systemFont(10), GRAU, 0.7); o.addSpacer(); tasten(o, 28, 5); return w;
   }
   if (mittel) {
     const q0 = w.addStack(); if (sonnig) { const g = q0.addStack(); g.size = new Size(H - rand + 2, H - 16); tippbar(g, FILTER[folge].name + " zeigen", "filter-" + folge); g.addSpacer(); } else q0.addSpacer(H - rand + 2); const b = B - H - 2 - rand, o = q0.addStack(); o.layoutVertically(); o.size = new Size(b, H - 16); o.addSpacer(4);
@@ -522,7 +529,8 @@ async function baueWidget(f) {
     (sonnig ? [FILTER[filter].name, aufnahme(bilder.bild[FILTER[filter].k], jetzt), i.zeilen[1]] : i.zeilen.slice(0, 1).concat(art === "mond" ? i.zeilen[1].split(" · ") : [])).flatMap(x => x.split(/ · |, (?=das Licht|Mitternacht)/)).slice(0, H < 160 ? 3 : 4).forEach(x => zeile(o, x[0].toUpperCase() + x.slice(1), Font.systemFont(11), GRAU, 0.7));
     o.addSpacer(); const k = o.addStack(); k.size = new Size(b, 30); k.centerAlignContent(); tasten(k, 30, 8); k.addSpacer(); return w;
   }
-  const k = w.addStack(); k.size = new Size(innen, 38); const kl = k.addStack(); kl.layoutVertically(); schreib(kl, was.name, Font.boldSystemFont(hoch ? 20 : 18), WEISS); schreib(kl, zeit, Font.mediumSystemFont(12), zfarbe, 0.7); k.addSpacer(); zeiten(k, 32);
+  const k = w.addStack(); k.size = new Size(innen, 38); const kl = k.addStack(); kl.layoutVertically(); if (art === "himmel") { kl.size = new Size(innen - 4 * 32 - 24 - 8, 38); if (st.schritt) tippbar(kl, "Zurück auf jetzt", "zeit-0"); }
+  zeile(kl, art === "himmel" ? "Blick nach " + himmelswort(az) : was.name, Font.boldSystemFont(hoch ? 20 : 18), WEISS, 0.6); zeile(kl, zeit + (art === "himmel" && st.schritt ? " ↺" : ""), Font.mediumSystemFont(12), zfarbe, 0.65); k.addSpacer(); zeiten(k, 32);
   w.addSpacer();
   const o = w.addStack(); o.layoutVertically(); o.size = new Size(innen, unten - rand - 14); o.addSpacer();
   zeile(o, i.titel, Font.boldSystemFont(16), WEISS, 0.7); o.addSpacer(2); i.zeilen.forEach(x => zeile(o, x, Font.systemFont(12), GRAU, 0.7));

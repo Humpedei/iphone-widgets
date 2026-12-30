@@ -44,16 +44,16 @@
    "name": "Astro",
    "datei": "Astro.js",
    "kennung": "ASTRO:",
-   "version": "2026-12-30 20:58",
-   "neu": "Neu: echte Bilder der Sonne, dazu Sonnensystem, Mond und Himmel zum Umschalten. Einmal in Scriptable öffnen und den Standort erlauben",
+   "version": "2026-12-30 23:49",
+   "neu": "Himmel: Die Pfeile drehen jetzt den Blick, › schaut nach rechts. Die Uhrzeit hat eigene Tasten",
    "einstellungen": []
   },
   {
    "name": "Erdloch",
    "datei": "Erdloch.js",
    "kennung": "ERDLOCH:",
-   "version": "2026-12-30 21:29",
-   "neu": "Neu: ein Loch quer durch die Erde. Tipp drauf und es zoomt zum Satellitenbild von der anderen Seite. Ersetzt den Erdtunnel",
+   "version": "2026-12-30 23:49",
+   "neu": "Nach dem Tipp soll das Satellitenbild im Widget aus dem Loch wachsen. Die Taste ▶ startet den ganzen Flug in Scriptable",
    "einstellungen": []
   },
   {

@@ -11,7 +11,7 @@
 
 /* ---------- AB HIER NICHTS ÄNDERN ---------- */
 
-const VERSION = "2026-12-30 23:49";
+const VERSION = "2026-12-31 00:35";
 
 /* ---------- GEMEINSAMER KERN: Größe, Tippen, Speicher, Protokoll ---------- */
 
@@ -517,7 +517,10 @@ function malLoch(p, B, H, o) {
   if (oben) for (let i = 0; i < 74; i++) { const a = i * 360 / 74 + z() * 4, [X, Y] = rand(a, 0, 1.02 + z() * 0.05); halm(X, Y, (5 + z() * 7) * gr, ["#6FA040", "#4B7A2C", "#83B24C", "#3F6B27"][i % 4], 1.2 * gr); }
   if (oben && o.schild) { const X = x + R * 1.17 * gr, Y = y - R * 0.5 * gr, g = gr; p.kreis(X, Y + 30 * g, 9 * g, 2.6 * g, "#0A0F08", 0.35); p.kasten(X - 1.8 * g, Y, 3.6 * g, 30 * g, dunkel("#7A5230"), 1); p.eck([[X - 29 * g, Y - 9 * g], [X + 25 * g, Y - 10 * g], [X + 31 * g, Y - 1 * g], [X + 25 * g, Y + 8 * g], [X - 28 * g, Y + 8 * g]], dunkel("#B98A54"), 1); p.strich([[X - 27 * g, Y + 3 * g], [X + 24 * g, Y + 2 * g]], "#6E4A2A", 0.35, 0.7 * g); p.schrift(o.schild, X - 1 * g, Y - 0.8 * g, 9 * g, dunkel("#2A1808"), 1); }
   if (o.g && (o.namen || cam >= 0.999)) malOrte(p, B, H, x, cam >= 0.999 ? y : w.cy, w.r, o);
-  // Verläufe immer auf ganzen Punkten und ohne Überlappung, sonst entstehen feine Streifen
+  malSchleier(p, B, H, o);
+}
+// Dunkle Verläufe hinter den Texten, immer auf ganzen Punkten und ohne Überlappung, sonst entstehen feine Streifen
+function malSchleier(p, B, H, o) {
   if (o.unten) { const n = 18, h = o.hoehe || 48; const y0 = i => Math.round(o.unten - h * 0.8 + i * h / n); for (let i = 0; i < n; i++) p.kasten(0, y0(i), B, y0(i + 1) - y0(i), "#0B110C", (o.deckt || 1) * (i + 1) / n); p.kasten(0, y0(n), B, H, "#0B110C", o.deckt || 1); }
   if (o.rechts) { const x0 = Math.round(o.rechts) - 40; for (let i = 0; i < 18; i++) p.kasten(x0 + i * 3, 0, 3, H, "#0B110C", (i + 1) / 18); p.kasten(x0 + 54, 0, B, H, "#0B110C", 1); }
   if (o.oben) { const y0 = i => Math.round(i * o.oben / 14); for (let i = 0; i < 14; i++) p.kasten(0, y0(i), B, y0(i + 1) - y0(i), "#0B110C", 0.78 * (1 - i / 14)); }
@@ -552,15 +555,22 @@ async function holeBlick(ort) {
   }
   return da ? st : null;
 }
-// Wo das Loch sitzt. d = Durchmesser des Satellitenbilds am Grund, cx/cy = seine Mitte (siehe teil(1) in malLoch)
+const TEIL = 0.93;   // so viel vom Satellitenbild zeigt "Andere Seite" in der langen Richtung. Mit 1 stünde das Bild unten im Loch über den Rand
+// Wo das Loch sitzt. cx/cy = Mitte des Satellitenbilds am Grund (siehe teil(1) in malLoch), b/h = Ausschnitt daraus in der Form des Widgets
 function lochlage(f, B, H, frei) {
   const x = f === "small" ? B / 2 : f === "medium" ? H / 2 + 2 : f === "hoch" ? B / 2 - 10 : B / 2 - 14, y = f === "small" ? frei / 2 + 2 : f === "medium" ? H / 2 + 2 : frei / 2 + (f === "hoch" ? 24 : 20), R = f === "small" ? 56 : f === "medium" ? H / 2 - 18 : f === "hoch" ? Math.min(134, B * 0.368) : frei / 2 - 26;
-  return { x, y, R, cx: x, cy: y + 0.078 * R, d: 2 * Math.floor(0.37 * R) };
+  const s = 0.8 * R * TEIL / Math.max(B, H); return { x, y, R, cx: x, cy: y + 0.078 * R, b: B * s, h: H * s };
 }
-// Der Grund des Lochs als eigenes Bild, deckungsgleich mit dem gemalten darunter
-function maleGrund(L, foto) {
-  const c = new DrawContext(), m = 3, p = stift(c, m, foto), r = 0.4 * L.R; c.size = new Size(L.d * m, L.d * m); c.opaque = true; c.respectScreenScale = false;
-  if (foto) p.bild(L.d / 2 - r, L.d / 2 - r, 2 * r, 2 * r); else p.kasten(0, 0, L.d, L.d, "#17506F", 1); return c.getImage();
+// Nur das Satellitenbild, ohne Schrift und Verlauf. Genau dieses Bild liegt unten im Loch und füllt nach dem Tipp das Widget
+function maleFoto(B, H, foto) {
+  const c = new DrawContext(), m = Math.min(2, Math.sqrt(470000 / (B * H))), p = stift(c, m, foto), v = Math.max(B, H) / 2 / TEIL; c.size = new Size(Math.round(B * m), Math.round(H * m)); c.opaque = true; c.respectScreenScale = false;
+  if (foto) p.bild(B / 2 - v, H / 2 - v, 2 * v, 2 * v); else p.kasten(0, 0, B, H, "#17506F", 1); return c.getImage();
+}
+// Durchsichtig darüber: Fadenkreuz, Ortsnamen und die dunklen Verläufe hinter den Texten
+function maleBeschriftung(f, B, H, ort) {
+  const c = new DrawContext(), m = Math.min(2, Math.sqrt(470000 / (B * H))), p = stift(c, m, null), g = gegenpunkt(ort), klein = f === "small", mittel = f === "medium"; c.size = new Size(Math.round(B * m), Math.round(H * m)); c.opaque = false; c.respectScreenScale = false;
+  const o = { g, km: KR * kachelkm(g, KZ), cam: 1, namen: !klein, unten: klein ? H - 40 : mittel ? H - 44 : H - 96, hoehe: 40, deckt: 0.72, oben: klein || mittel ? 0 : 58 };
+  malOrte(p, B, H, B / 2, H / 2, Math.max(B, H) / 2 / TEIL, o); malSchleier(p, B, H, o); return c.getImage();
 }
 // Liegt hinter dem großen Satellitenbild: der glühende Erdkern. Zu sehen ist er nur kurz, während das Bild wächst
 function maleFlug(B, H, t, ort) {
@@ -572,8 +582,7 @@ function maleAnsicht(art, f, B, H, unten, t, ort, foto) {
   const m = Math.min(2, Math.sqrt(470000 / (B * H))), c = new DrawContext(); c.size = new Size(Math.round(B * m), Math.round(H * m)); c.opaque = true; c.respectScreenScale = false;
   const p = stift(c, m, foto), klein = f === "small", mittel = f === "medium", hoch = f === "hoch", frei = H - unten, g = gegenpunkt(ort), x = mittel ? H / 2 + 4 : B / 2, ruhig = mittel ? [H, H] : [B, frei];
   const loch = { da: !!foto, g, km: KR * kachelkm(g, KZ), tag: tageslicht(t, ort), licht: tageslicht(t, g), voll: Math.max(B, H) / 2 };
-  if (art === "nah") malLoch(p, B, H, Object.assign(loch, { x: B / 2, y: H / 2, R: 60, cam: 1, namen: !klein, unten: klein ? H - 40 : mittel ? H - 44 : H - 96, hoehe: 40, deckt: 0.72, oben: klein || mittel ? 0 : 58 }));
-  else if (art === "live") malLoch(p, B, H, Object.assign(loch, lochlage(f, B, H, frei), { schild: klein || mittel ? "" : punkte(dicke(ort.lat)) + " km", unten: mittel ? 0 : frei + (klein ? 12 : 8), rechts: mittel ? H + 22 : 0, oben: klein || mittel ? 0 : 58 }));
+  if (art === "live") malLoch(p, B, H, Object.assign(loch, lochlage(f, B, H, frei), { schild: klein || mittel ? "" : punkte(dicke(ort.lat)) + " km", unten: mittel ? 0 : frei + (klein ? 12 : 8), rechts: mittel ? H + 22 : 0, oben: klein || mittel ? 0 : 58 }));
   else { const y = klein ? frei / 2 + 4 : mittel ? H / 2 : hoch ? frei / 2 + 24 : frei / 2 + 12, r = klein ? frei / 2 - 7 : mittel ? H / 2 - 16 : hoch ? Math.min(B / 2 - 30, frei / 2 - 36) : frei / 2 - 24; if (art === "glas") malGlas(p, B, H, { obenFrei: 58, ort, x, y, r, ruhig, namen: !klein && !mittel }); else malErde(p, B, H, { t, ort: g, lat: g.lat * 0.7, lon: g.lon, x, y, r, ruhig }); }
   return c.getImage();
 }
@@ -594,18 +603,19 @@ async function baueWidget(f) {
   }
   const blick = await holeBlick(ort), foto = blick && (art === "live" || art === "nah") ? lager.readImage(pfadZu("erdloch-blick.jpg")) : null, i = textfuer(art, t, ort, blick);
   const [B, H] = masse(f), rand = 14, innen = B - 2 * rand, klein = f === "small", mittel = f === "medium", hoch = f === "hoch", nah = art === "nah", unten = klein ? 48 : mittel ? 0 : hoch && !nah ? 144 + i.liste.length * 19 : 122, gegen = { live: "nah", nah: "live", glas: "kugel", kugel: "glas" }[art], tipptext = { nah: "Ins Loch hineinzoomen", live: "Zurück zum Loch", glas: NAME.glas, kugel: NAME.kugel }[gegen];
-  const bild = maleAnsicht(art, f, B, H, unten, t, ort, foto), loch = art === "live" || nah; w.backgroundImage = nah ? maleFlug(B, H, t, ort) : bild; if (loch) w.setPadding(0, 0, 0, 0); else w.setPadding(klein ? 10 : mittel ? 8 : rand, rand, klein ? 10 : mittel ? 8 : rand, rand);
+  const loch = art === "live" || nah; w.backgroundImage = nah ? maleFlug(B, H, t, ort) : maleAnsicht(art, f, B, H, unten, t, ort, foto); if (loch) w.setPadding(0, 0, 0, 0); else w.setPadding(klein ? 10 : mittel ? 8 : rand, rand, klein ? 10 : mittel ? 8 : rand, rand);
   const zeile = (ziel, x, s, farbe, k) => { const q = ziel.addStack(); q.centerAlignContent(); schreib(q, x, s, farbe, k || 0.7); q.addSpacer(); };
   const tasten = (ziel, K, luecke) => REIHE.forEach((x, j) => { if (j) ziel.addSpacer(luecke); knopf(ziel, SYMBOL[x], NAME[x], "ansicht-" + x, K, false, x === (nah ? "live" : art) ? new Color("#FFFFFF", 0.36) : new Color("#000000", 0.4)); if (j === REIHE.length - 1 && loch) { // öffnet Scriptable, dort läuft der ganze Flug
     ziel.addSpacer(luecke); const s = ziel.addStack(), u = String(URLScheme.forRunningScript()); s.size = new Size(K, K); s.cornerRadius = K / 2; s.centerAlignContent(); s.backgroundColor = new Color("#C2571B", 0.9); s.url = u + (u.includes("?") ? "&" : "?") + "flug=1"; const b = s.addImage(SFSymbol.named("play.fill").image); b.imageSize = new Size(K * 0.4, K * 0.4); b.tintColor = WEISS; } });
-  /* Das Satellitenbild ist in beiden Ansichten derselbe Stapel an derselben Stelle im Aufbau, nur seine Größe ändert sich. iOS kann es nach dem Tipp
-     dann wachsen lassen (rund eine Sekunde), statt nur umzublenden. Deshalb: Aufbau in beiden Fällen gleich halten, Tippflächen nur ganz innen. */
+  /* Das Satellitenbild ist in beiden Ansichten derselbe Stapel an derselben Stelle im Aufbau, mit demselben Bild und derselben Form. Nur die Größe ändert sich,
+     darum lässt iOS es nach dem Tipp wachsen. Unten im Loch deckt es sich mit dem gemalten Bild darunter, man sieht keine Kante.
+     Deshalb: Aufbau in beiden Fällen gleich halten, Tippflächen nur ganz innen, Schrift und Verläufe nie in dieses Bild malen. */
   const buehne = (b, h, kopf, fuss) => {
-    const L = nah ? { cx: b / 2, cy: h / 2 } : lochlage(f, B, H, H - unten), fb = nah ? b - 0.2 : L.d, fh = nah ? h - 0.2 : L.d, q = w.addStack(); q.size = new Size(mittel ? B : b, h);
+    const L = nah ? { cx: b / 2, cy: h / 2 } : lochlage(f, B, H, H - unten), fb = nah ? b - 0.2 : L.b, fh = nah ? h - 0.2 : L.h, q = w.addStack(); q.size = new Size(mittel ? B : b, h);
     const a = q.addStack(), feld = (ziel, u, v, inhalt) => { const s = ziel.addStack(); s.layoutVertically(); s.size = new Size(u, v); if (!nah) tippbar(s, tipptext, "ansicht-" + gegen); if (inhalt) inhalt(s); else s.addSpacer(); };
     a.layoutVertically(); a.size = new Size(b, h); const o = L.cy - fh / 2, l = L.cx - fb / 2; feld(a, b, o, kopf); const mitte = a.addStack(); mitte.size = new Size(b, fh); feld(mitte, l, fh);
-    const fenster = mitte.addStack(); fenster.layoutVertically(); fenster.size = new Size(fb, fh); fenster.cornerRadius = nah ? 0 : L.d / 2; fenster.backgroundImage = nah ? bild : maleGrund(L, foto); if (!nah) feld(fenster, fb, fh);
-    feld(mitte, b - l - fb, fh); feld(a, b, h - o - fh, fuss); return { fenster, q };
+    const fenster = mitte.addStack(); fenster.layoutVertically(); fenster.size = new Size(fb, fh); fenster.cornerRadius = nah ? 0 : Math.min(fb, fh) / 2; fenster.backgroundImage = maleFoto(B, H, foto); let innen = null; if (nah) { innen = fenster.addStack(); innen.layoutVertically(); innen.size = new Size(fb, fh); innen.backgroundImage = maleBeschriftung(f, B, H, ort); } else feld(fenster, fb, fh);
+    feld(mitte, b - l - fb, fh); feld(a, b, h - o - fh, fuss); return { fenster: innen, q };
   };
 
   if (klein) { // ein Tipp zoomt hinein und wieder heraus
@@ -626,7 +636,7 @@ async function baueWidget(f) {
     (art === "live" ? ["Dort ist es " + i.uhr, i.zeilen[1].split(": ")[1], i.bild] : art === "glas" ? [i.liste[0][1], punkte(dicke(ort.lat)) + " km durch die Erde"] : i.zeilen[0].split(/, (?=Mitternacht)/)).forEach(x => zeile(o, x, Font.systemFont(11), GRAU, 0.65));
     o.addSpacer(); const k = o.addStack(); k.size = new Size(b, 32); k.centerAlignContent(); tasten(k, 32, 8); k.addSpacer(); return w;
   }
-  const kopf = ziel => { const k = ziel.addStack(); k.size = new Size(innen - 1, 38); const kl = k.addStack(); kl.layoutVertically(); schreib(kl, NAME[art], Font.boldSystemFont(hoch ? 20 : 18), WEISS); schreib(kl, art === "live" || nah ? i.bild + (nah ? ", " + punkte(2 * KR * kachelkm(i.g, KZ) * B / Math.max(B, H) / 10) + "0 km breit" : "") : TAGE[new Date(t).getDay()] + ", " + datum(t) + ", " + uhr(t) + " Uhr", Font.mediumSystemFont(12), GRAU, 0.7); k.addSpacer(); }, mitteH = H - 2 * rand - 38 - (unten - rand - 14); let ziel = w;
+  const kopf = ziel => { const k = ziel.addStack(); k.size = new Size(innen - 1, 38); const kl = k.addStack(); kl.layoutVertically(); schreib(kl, NAME[art], Font.boldSystemFont(hoch ? 20 : 18), WEISS); schreib(kl, art === "live" || nah ? i.bild + (nah ? ", " + punkte(2 * KR * kachelkm(i.g, KZ) * TEIL * B / Math.max(B, H) / 10) + "0 km breit" : "") : TAGE[new Date(t).getDay()] + ", " + datum(t) + ", " + uhr(t) + " Uhr", Font.mediumSystemFont(12), GRAU, 0.7); k.addSpacer(); }, mitteH = H - 2 * rand - 38 - (unten - rand - 14); let ziel = w;
   if (art === "live") { buehne(B, H - unten + 14, s => { s.setPadding(rand, rand, 0, rand); kopf(s); s.addSpacer(); }); ziel = w.addStack(); ziel.layoutVertically(); ziel.size = new Size(B, unten - 14); ziel.setPadding(0, rand, rand, rand); }
   else { if (nah) { ziel = buehne(B, H).fenster; ziel.setPadding(rand, rand, rand, rand); } kopf(ziel); flaeche(ziel, innen - 1, mitteH - 1); }
   const o = ziel.addStack(); o.layoutVertically(); o.size = new Size(innen - 1, unten - rand - 14); o.addSpacer();
@@ -640,7 +650,7 @@ async function baueWidget(f) {
 
 async function zeigeApp() {
   const flug = String((args.queryParameters || {}).flug || "") === "1", ort = await meinOrt(), blick = await holeBlick(ort), v = new WebView(), fest = { G, STUNDE, TAGMS, MONDL, MONDB, BAHN, LAND, STAEDTE, Z64, ARTEN, MONATE, TAGE, ORTE, SCHICHTEN, WAND, KZ, KR, NAME }, pfeile = { sg, cg, rund, halb, tageSeit, jahrh, koerper, uhr, datum, zehner, punkte, grob };
-  const helfer = "const " + Object.entries(fest).map(([n, w]) => n + "=" + JSON.stringify(w)).concat(Object.entries(pfeile).map(([n, w]) => n + "=" + String(w))).join(",") + ";\n" + [schiefe, zuHimmel, sonne, mond, bahnort, planet, praezession, hoehe, durchgaenge, tagesanfang, sonnenort, mische, zahl64, landliste, weltraum, schatten, halbkugel, malErde, ortszeit, infos, gegenpunkt, weg, anLand, meer, dicke, grad, richtung, gegeninfos, kachelort, kachelkm, satelliten, bildzeit, wandfarbe, ellipsenring, malLoch, malOrte, tageslicht, malGlas, textfuer].map(String).join("\n");
+  const helfer = "const " + Object.entries(fest).map(([n, w]) => n + "=" + JSON.stringify(w)).concat(Object.entries(pfeile).map(([n, w]) => n + "=" + String(w))).join(",") + ";\n" + [schiefe, zuHimmel, sonne, mond, bahnort, planet, praezession, hoehe, durchgaenge, tagesanfang, sonnenort, mische, zahl64, landliste, weltraum, schatten, halbkugel, malErde, ortszeit, infos, gegenpunkt, weg, anLand, meer, dicke, grad, richtung, gegeninfos, kachelort, kachelkm, satelliten, bildzeit, wandfarbe, ellipsenring, malLoch, malOrte, malSchleier, tageslicht, malGlas, textfuer].map(String).join("\n");
   await v.loadHTML(SEITE().replace("__FLUG__", String(flug)).replace("__ORT__", () => JSON.stringify(ort)).replace("__BLICK__", () => JSON.stringify(blick)).replace("__BILD__", () => JSON.stringify(blick ? lager.read(pfadZu("erdloch-blick.jpg")).toBase64String() : "")).replace("__TECHNIK__", () => JSON.stringify(technik().concat(schritte))).replace("__HELFER__", () => helfer)); await v.present(true);
 }
 

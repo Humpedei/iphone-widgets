@@ -52,8 +52,8 @@
    "name": "Erdloch",
    "datei": "Erdloch.js",
    "kennung": "ERDLOCH:",
-   "version": "2026-12-30 23:49",
-   "neu": "Nach dem Tipp soll das Satellitenbild im Widget aus dem Loch wachsen. Die Taste ▶ startet den ganzen Flug in Scriptable",
+   "version": "2026-12-31 00:35",
+   "neu": "Ruhigerer Zoom: Nach dem Tipp wächst genau das Bild, das unten im Loch liegt. ▶ startet den ganzen Flug in Scriptable",
    "einstellungen": []
   },
   {

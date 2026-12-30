@@ -41,6 +41,22 @@
    ]
   },
   {
+   "name": "Astro",
+   "datei": "Astro.js",
+   "kennung": "ASTRO:",
+   "version": "2026-12-30 20:58",
+   "neu": "Neu: echte Bilder der Sonne, dazu Sonnensystem, Mond und Himmel zum Umschalten. Einmal in Scriptable öffnen und den Standort erlauben",
+   "einstellungen": []
+  },
+  {
+   "name": "Erdtunnel",
+   "datei": "Erdtunnel.js",
+   "kennung": "ERDTUNNEL:",
+   "version": "2026-12-30 21:01",
+   "neu": "Neu: Blick durch die Erde auf den Ort genau gegenüber, mit Satellitenbild. Einmal in Scriptable öffnen und den Standort erlauben",
+   "einstellungen": []
+  },
+  {
    "name": "Updater",
    "datei": "Updater.js",
    "kennung": "UPDATER:",

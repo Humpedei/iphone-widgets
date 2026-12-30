@@ -49,11 +49,11 @@
    "einstellungen": []
   },
   {
-   "name": "Erdtunnel",
-   "datei": "Erdtunnel.js",
-   "kennung": "ERDTUNNEL:",
-   "version": "2026-12-30 21:01",
-   "neu": "Neu: Blick durch die Erde auf den Ort genau gegenüber, mit Satellitenbild. Einmal in Scriptable öffnen und den Standort erlauben",
+   "name": "Erdloch",
+   "datei": "Erdloch.js",
+   "kennung": "ERDLOCH:",
+   "version": "2026-12-30 21:29",
+   "neu": "Neu: ein Loch quer durch die Erde. Tipp drauf und es zoomt zum Satellitenbild von der anderen Seite. Ersetzt den Erdtunnel",
    "einstellungen": []
   },
   {

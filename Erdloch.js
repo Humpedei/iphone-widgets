@@ -2,16 +2,16 @@
 // These must be at the very top of the file. Do not edit.
 // icon-color: brown; icon-glyph: globe;
 
-// ERDTUNNEL: Blick durch die Erde auf den Ort, der dir genau gegenüber liegt, mit aktuellem Satellitenbild.
+// ERDLOCH: Ein Loch quer durch die Erde. Unten siehst du den Ort, der dir genau gegenüber liegt, als aktuelles Satellitenbild. Ein Tipp aufs Loch zoomt hinein.
 // Für die App Scriptable (iPhone, ab Version 1.8). Wichtig beim Widget: "When Interacting" auf "Run Script".
 // Einmal in Scriptable öffnen und den Standort erlauben. Ohne Standort gilt die Mitte Deutschlands.
 //
-// Dein Standort bleibt auf dem iPhone. Abgerufen werden nur grobe Kartenkacheln der Gegenseite, jede rund 1.500 km breit (NASA GIBS).
-// Soll ein Widget mit einer bestimmten Ansicht anfangen: beim Widget unter "Parameter" live, glas oder kugel eintragen.
+// Dein Standort bleibt auf dem iPhone. Abgerufen werden nur grobe Kartenkacheln der Gegenseite, jede rund 800 km breit (NASA GIBS).
+// Soll ein Widget mit einer bestimmten Ansicht anfangen: beim Widget unter "Parameter" loch, nah, glas oder kugel eintragen.
 
 /* ---------- AB HIER NICHTS ÄNDERN ---------- */
 
-const VERSION = "2026-12-30 21:01";
+const VERSION = "2026-12-30 21:29";
 
 /* ---------- GEMEINSAMER KERN: Größe, Tippen, Speicher, Protokoll ---------- */
 
@@ -443,12 +443,12 @@ function gegeninfos(t, ort) {
   const stunde = new Date(t + g.lon / 15 * STUNDE), z = String(stunde.getUTCHours()) + ":" + String(Math.floor(stunde.getUTCMinutes() / 10) * 10).padStart(2, "0"), jz = (Math.floor(rund(sonne(t).l) / 90) + (g.lat < 0 ? 2 : 0)) % 4;
   return { g, titel: land ? "Land bei " + nah[0].n : (nah[0].km > 500 ? "Mitten im " : "Im ") + meer(g).replace("Indischer", "Indischen"), kurz: land ? "Bei " + nah[0].n : meer(g), uhr: "etwa " + z + " Uhr, " + (h > -0.8 ? "Tag" : h > -6 ? "Dämmerung" : "Nacht"),
     zeilen: ["Dort ist es etwa " + z + " Uhr, " + (h > -0.8 ? "die Sonne steht " + Math.round(Math.max(0, h)) + "° hoch" : h > -6 ? "es dämmert" : "es ist Nacht"), (land ? "Nächster Ort: " : "Nächstes Land: ") + nah[0].n + ", " + grob(nah[0].km) + " " + richtung(nah[0].az)], listentitel: "Genau gegenüber von dir",
-    liste: [["Koordinaten", grad(g.lat, "Nord", "Süd") + ", " + grad(g.lon, "Ost", "West")], ["Weg durch die Erde", punkte(dicke(ort.lat)) + " km"], ["Sturz durch den Tunnel", "ca. 38 Minuten"], ["Jahreszeit dort", ["Frühling", "Sommer", "Herbst", "Winter"][jz]], ["Danach am nächsten", nah[1].n + ", " + grob(nah[1].km)]] };
+    liste: [["Koordinaten", grad(g.lat, "Nord", "Süd") + ", " + grad(g.lon, "Ost", "West")], ["Weg durch die Erde", punkte(dicke(ort.lat)) + " km"], ["Sturz durch das Loch", "ca. 38 Minuten"], ["Jahreszeit dort", ["Frühling", "Sommer", "Herbst", "Winter"][jz]], ["Danach am nächsten", nah[1].n + ", " + grob(nah[1].km)]] };
 }
 
 /* ---------- SATELLITENBILD ---------- */
 
-const KZ = 4, KR = 0.6;   // Zoomstufe der Kacheln, halbe Kantenlänge des Ausschnitts in Kacheln
+const KZ = 4, KR = 0.6;   // Ausschnitt: halbe Kante in Kacheln dieser Zoomstufe. Geladen wird eine Stufe feiner, das ist schärfer
 function kachelort(g, z) { const n = 2 ** z, lat = Math.max(-82, Math.min(82, g.lat)); return [(g.lon + 180) / 360 * n, (1 - Math.asinh(Math.tan(lat * G)) / Math.PI) / 2 * n]; }
 function kachelkm(g, z) { return 40075 / 2 ** z * cg(Math.max(-82, Math.min(82, g.lat))); }
 // Wettersatelliten sehen nur ihre Seite der Erde. Überall sonst gilt das Tagesbild von gestern.
@@ -460,22 +460,8 @@ function bildzeit(b, t) { return !b ? "Satellitenbild fehlt noch" : b.tag ? "Sat
 
 /* ---------- MALEN ---------- */
 
-// Schichten: Tiefe von, bis (km), Name, Farbe oben und unten
-const SCHICHTEN = [[0, 260, "Erdkruste", "#4F7A3A", "#5E4632"], [260, 2890, "Erdmantel", "#74351F", "#C2451C"], [2890, 5150, "Äußerer Erdkern", "#E0651D", "#FFB02E"], [5150, 7590, "Innerer Erdkern", "#FFD873", "#FFE9AE"], [7590, 9850, "Äußerer Erdkern", "#FFB02E", "#E0651D"], [9850, 12480, "Erdmantel", "#C2451C", "#74351F"], [12480, 12740, "Erdkruste", "#5E4632", "#3F5A68"]];
-function kreisring(p, x, y, aussen, innen, farbe, a) { const q = [], N = 48; for (let i = 0; i <= N; i++) q.push([x + aussen * cg(i * 360 / N), y + aussen * sg(i * 360 / N)]); for (let i = N; i >= 0; i--) q.push([x + innen * cg(i * 360 / N), y + innen * sg(i * 360 / N)]); p.eck(q, farbe, a); }
-// Tunnel mit Fenster am Ende. o: x, y, r (Fenster), R (Rand des Tunnels), tief (km, wie weit man schon gefallen ist), da, g, km (Radius des Fensters)
-function malTunnel(p, B, H, o) {
-  const { x, y, r, R } = o, D = 12740, tief = o.tief || 0, e = D * r / (R - r), rad = d => Math.min(R * 2.2, R * e / Math.max(e * 0.3, d - tief + e)), f = rad(D);
-  const hier = SCHICHTEN.find(q => tief < q[1]) || SCHICHTEN[6]; p.kasten(0, 0, B, H, tief ? mische(hier[3], hier[4], (tief - hier[0]) / (hier[1] - hier[0])) : "#120C08", 1); if (o.da) p.bild(x - f, y - f, 2 * f, 2 * f); else p.kasten(x - f, y - f, 2 * f, 2 * f, "#17506F", 1);
-  if (tief && f * 1.42 > R) kreisring(p, x, y, f * 1.5, R - 0.7, mische(hier[3], hier[4], (tief - hier[0]) / (hier[1] - hier[0])), 1);   // Ecken des Bildes abdecken
-  for (const [a, b, , fa, fb] of SCHICHTEN) { if (b <= tief) continue; const n = b - a < 500 ? 2 : 5; for (let i = 0; i < n; i++) { const u = rad(a + (b - a) * i / n), v = rad(a + (b - a) * (i + 1) / n); if (a + (b - a) * (i + 1) / n > tief && u - v > 0.05) kreisring(p, x, y, u, b === D && i === n - 1 ? f : v - 0.7, mische(fa, fb, n > 1 ? i / (n - 1) : 0), 1); } }
-  let s = 11; const z = () => (s = s * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 46; i++) { const w = z() * 360, d0 = z() * D * 0.7, u = rad(d0), v = Math.max(f, rad(d0 + D * (0.12 + z() * 0.25))); if (u - v > 1) p.strich([[x + u * cg(w), y + u * sg(w)], [x + v * cg(w), y + v * sg(w)]], i % 2 ? "#000000" : "#FFF3D0", 0.16, 0.7 + z()); }
-  kreisring(p, x, y, f * 1.025, f, "#DDF1FF", 0.75);
-  if (o.namen && o.g) { const [gx, gy] = kachelort(o.g, 0), m = f / (o.km / kachelkm(o.g, 0)), felder = [[0, 0]]; for (const [n, lat, lon] of ORTE.concat(STAEDTE)) { const [a, b] = kachelort({ lat, lon }, 0), X = (a - gx - Math.round(a - gx)) * m, Y = (b - gy) * m; if (Math.hypot(X, Y) > f * 0.9 || Math.abs(X) + n.length * 2.7 > Math.sqrt(Math.max(0, f * f - (Y + 9) ** 2)) || felder.some(q => Math.abs(q[0] - X) < 70 && Math.abs(q[1] - Y) < 16)) continue; felder.push([X, Y]); p.kreis(x + X, y + Y, 2.6, 2.6, "#0A1520", 0.7); p.kreis(x + X, y + Y, 1.6, 1.6, "#FFE08A", 1); for (const [u, v] of [[0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]]) p.schrift(n, x + X + u, y + Y + 9 + v, 9, "#0A1520", 0.55); p.schrift(n, x + X, y + Y + 9, 9, "#FFFFFF", 1); } }
-  if (tief < D * 0.98) { kreisring(p, x, y, 8.2, 5.4, "#0A1520", 0.45); kreisring(p, x, y, 7.6, 6, "#FF6B5E", 1); p.kreis(x, y, 1.6, 1.6, "#FF6B5E", 1); }
-  if (o.unten) { for (let i = 0; i < 16; i++) p.kasten(0, o.unten - 40 + i * 3, B, 3, "#120C08", (i + 1) / 16); p.kasten(0, o.unten + 8, B, H, "#120C08", 1); }
-  if (o.oben) for (let i = 0; i < 12; i++) p.kasten(0, i * o.oben / 12, B, o.oben / 12 + 0.3, "#120C08", 0.8 * (1 - i / 12));
-}
+// Schichten: Tiefe von, bis (km), Name
+const SCHICHTEN = [[0, 35, "Erdkruste"], [35, 2890, "Erdmantel"], [2890, 5150, "Äußerer Erdkern"], [5150, 7590, "Innerer Erdkern"], [7590, 9850, "Äußerer Erdkern"], [9850, 12705, "Erdmantel"], [12705, 12740, "Erdkruste"]];
 // Gläserne Erde: Man schaut nach unten und sieht die Rückseite von innen, darum ist sie spiegelverkehrt. o: ort, x, y, r, namen, ruhig
 function malGlas(p, B, H, o) {
   weltraum(p, B, H, 90, o.ruhig); const { x, y, r, ort } = o, kugel = (la, lo) => { const d = lo - ort.lon; return [cg(la) * sg(d), cg(ort.lat) * sg(la) - sg(ort.lat) * cg(la) * cg(d), sg(ort.lat) * sg(la) + cg(ort.lat) * cg(la) * cg(d)]; }, platz = v => [x + v[0] * r, y - v[1] * r, v[2]], auf = (la, lo) => platz(kugel(la, lo));
@@ -488,24 +474,80 @@ function malGlas(p, B, H, o) {
   p.kreis(x, y, 9, 9, "#FF6B5E", 0.28); p.kreis(x, y, 3.6, 3.6, "#FFFFFF", 1); p.kreis(x, y, 2.4, 2.4, "#FF5A4C", 1);
 }
 
+/* ---------- DAS LOCH ---------- */
+
+// Farbe der Wand nach Tiefe (0 = Rand, 1 = andere Seite): Erde, Gestein, glühender Kern und wieder zurück
+const WAND = [[0, "#5A3A20"], [0.05, "#7A5230"], [0.1, "#5B3C25"], [0.16, "#6B5B50"], [0.24, "#4A3A34"], [0.32, "#7A3018"], [0.42, "#D2551C"], [0.5, "#FFC04A"], [0.58, "#D2551C"], [0.68, "#7A3018"], [0.8, "#4A3A34"], [1, "#54483F"]];
+function wandfarbe(t, cam) {
+  let i = 1; while (i < WAND.length - 1 && t > WAND[i][0]) i++; const [a, x] = WAND[i - 1], [b, y] = WAND[i], glut = Math.exp(-(((t - 0.5) / 0.15) ** 2));
+  return mische(mische(x, y, (t - a) / (b - a)), "#050303", (1 - Math.exp(-Math.max(0, t - cam) * 8)) * (1 - 0.34 * glut));
+}
+function ellipsenring(p, x, y, a, b, c, d, farbe, deckt) { const q = [], N = 48; for (let i = 0; i <= N; i++) q.push([x + a * cg(i * 360 / N), y + b * sg(i * 360 / N)]); for (let i = N; i >= 0; i--) q.push([x + c * cg(i * 360 / N), y + d * sg(i * 360 / N)]); p.eck(q, farbe, deckt); }
+// o: fein (für die Bewegung in der App: mehr Schichten, auch die, an denen man gerade vorbeifliegt), x, y (Mitte), R (Rand), voll (halbe Kante des Bildes, wenn man ganz unten ist), cam (0 = oben, 1 = unten), da, g, km (halbe Kante des Bildes), tag und licht (0 bis 1: wie hell es hier und drüben ist), schild, namen
+function malLoch(p, B, H, o) {
+  const { x, y, R } = o, cam = o.cam || 0, Q = 0.4, e = Q / (1 - Q), mult = 1 + (o.voll / R - 1) * cam ** 5, rad = t => R * mult * e / Math.max(0.02, t - cam + e), vy = R * 0.13 * (1 - cam), nacht = (1 - o.tag) * 0.5, schein = o.licht * (0.25 + 0.75 * (1 - o.tag));   // schein: wie sehr das Licht der anderen Seite die Wände erhellt
+  const teil = t => { const r = rad(t), k = Math.min(1, r / (R * mult)); return { r, fl: 1 - 0.17 * (1 - cam) * k, cy: y + vy * (1 - r / R) }; }, w = teil(1);
+  const buckel = (a, t) => 1 + 0.085 * Math.max(0, 1 - t * 3) * (0.5 * sg(3 * a + 57 + 900 * t) + 0.34 * sg(5 * a + 131 - 1500 * t) + 0.3 * sg(11 * a + 40 + 700 * t)), rand = (a, t, k) => { const s = teil(t), r = s.r * buckel(a, t) * (k || 1); return [x + r * cg(a), s.cy + r * s.fl * sg(a)]; }, umriss = (t, k) => Array.from({ length: 60 }, (_, i) => rand(i * 6, t, k));
+  let s = 23; const z = () => (s = s * 16807 % 2147483647) / 2147483647, dunkel = f => mische(f, "#0C1A33", nacht), oben = cam < e * 0.8, gr = rad(0) / R;
+  const halm = (X, Y, l, f, d) => p.strich([[X, Y], [X + (z() - 0.5) * l * 0.9, Y - l * (0.7 + z() * 0.5)]], dunkel(f), 0.95, d);
+  if (cam >= 0.999) p.kasten(0, 0, B, H, "#17506F", 1);
+  else if (oben) {   // Wiese
+    p.kasten(0, 0, B, H, dunkel("#5C8A36"), 1); const GRAS = ["#6FA040", "#4B7A2C", "#83B24C", "#3F6B27", "#97BF58"];
+    for (let i = 0; i < 26; i++) { const X = x + (z() - 0.5) * 5 * R * gr, Y = y + (z() - 0.5) * 5 * R * gr, r = (8 + z() * 26) * gr; p.kreis(X, Y, r * 1.6, r, dunkel(GRAS[i % 5]), 0.16); }
+    for (let i = 0; i < 230; i++) { const X = x + (z() - 0.5) * 4.6 * R * gr, Y = y + (z() - 0.5) * 5 * R * gr, l = (4 + z() * 5) * gr; if (X < -9 || X > B + 9 || Y < -9 || Y > H + 12) { z(); z(); continue; } halm(X, Y, l, GRAS[Math.floor(z() * 5)], 0.9 * gr); }
+    for (let i = 0; i < 14; i++) { const X = x + (z() - 0.5) * 4 * R * gr, Y = y + (z() - 0.5) * 4 * R * gr; p.kreis(X, Y, 1.7 * gr, 1.5 * gr, dunkel(i % 3 ? "#FFFFFF" : "#FFD84A"), 0.95); }
+    p.eck(umriss(0, 1.13), dunkel("#3E5A25"), 0.55); p.eck(umriss(0, 1.085), dunkel("#6E4A2A"), 1); p.eck(umriss(0, 1.04), dunkel("#8A6038"), 1);
+    for (let i = 0; i < 22; i++) { const [X, Y] = rand(z() * 360, 0, 1.03 + z() * 0.12), r = (1.2 + z() * 2.6) * gr; p.kreis(X, Y + r * 0.4, r * 1.2, r * 0.8, "#1A120C", 0.45); p.kreis(X, Y, r * 1.15, r * 0.8, dunkel(["#9C8C7C", "#7E6A58", "#B4A696"][i % 3]), 1); }
+  } else p.kasten(0, 0, B, H, wandfarbe(Math.max(0, cam - e * 0.7), cam), 1);
+  if (cam < 0.999) {   // Wände von außen nach innen, links oben im Schatten
+    const stufen = o.fein ? Array.from({ length: 50 }, (_, i) => i / 50) : [0, 0.012, 0.03, 0.055, 0.085, 0.12, 0.16, 0.21, 0.27, 0.34, 0.42, 0.5, 0.58, 0.66, 0.76, 0.88], d1 = o.fein ? 0.5 : 1, hell = (f, t) => mische(f, "#0C1A33", nacht * 0.6 * Math.max(0, 1 - t * 4)), lit = (f, u) => mische(f, "#BFE0FF", schein * 0.34 * u * u);
+    for (const t of stufen) { if (t < cam - e * 0.7) continue; const u = Math.max(0, (t - cam) / (1 - cam)), f = lit(hell(wandfarbe(t, cam), t), u), q = umriss(t), v = rad(t) * 0.028 * d1, k = 1 - 0.015 * d1; p.eck(q, mische(f, "#050303", 0.5 * (0.5 + d1 / 2)), 1); p.eck(q.map(([X, Y]) => [x + (X - x) * k + v, teil(t).cy + (Y - teil(t).cy) * k + v * 0.8]), f, 1); }
+    for (let i = 0; i < (o.fein ? 210 : 70); i++) {   // Schichten, Steine und Wurzeln, fest in der Wand, damit man die Bewegung sieht
+      const a = z() * 360, t = i < 34 ? z() * 0.17 : z() * 0.95, lang = 8 + z() * 26, art = z(), d = 0.6 + z(); if (t < cam - e * 0.7 || t < 0.004) continue; const nah = Math.min(3, rad(t) / R), f = wandfarbe(t, cam), n = 6;
+      if (art < 0.55) p.strich(Array.from({ length: n }, (_, j) => rand(a + lang * j / (n - 1), t)), mische(f, i % 2 ? "#000000" : "#FFE6C4", 0.3), 0.7, d * nah); else if (art < 0.8) { const [X, Y] = rand(a, t); p.kreis(X, Y, (1.4 + d) * nah, (1 + d * 0.7) * nah, mische(f, "#E8D8C4", 0.3), 0.9); } else if (t < 0.2) p.strich([rand(a, t), rand(a + 3, t + 0.02), rand(a - 2, t + 0.05)], mische(f, "#C9A878", 0.35), 0.8, d * nah * 0.8); else p.strich([rand(a, t), rand(a, t + 0.06)], mische(f, "#000000", 0.4), 0.5, d * nah);
+    }
+  }
+  if (cam >= 0.999) { if (o.da) p.bild(x - w.r, y - w.r, 2 * w.r, 2 * w.r); }
+  else {
+    if (o.da) p.bild(x - w.r, w.cy - w.r, 2 * w.r, 2 * w.r); else p.kasten(x - w.r, w.cy - w.r, 2 * w.r, 2 * w.r, "#17506F", 1);
+    const tBei = r => cam + e * (R * mult / r - 1); for (let j = 0; j < 8; j++) { const a = w.r * (1.5 - j / 16), b = w.r * (1.5 - (j + 1) / 16) - (j < 7 ? 0.6 : 0); ellipsenring(p, x, w.cy, a, a * w.fl, b, b * w.fl, wandfarbe(Math.max(cam, tBei((a + b) / 2)), cam), 1); }
+    for (let j = 0; j < 7; j++) { const a = w.r * (1.04 + j * 0.07); ellipsenring(p, x, w.cy, a, a * w.fl, w.r, w.r * w.fl, "#CFE9FF", (0.03 + 0.055 * o.licht) * (1 - cam * 0.5)); }   // Licht von der anderen Seite
+    ellipsenring(p, x, w.cy, w.r * 1.02, w.r * 1.02 * w.fl, w.r, w.r * w.fl, "#F2FAFF", 0.35 + 0.5 * o.licht);
+  }
+  if (oben) for (let i = 0; i < 74; i++) { const a = i * 360 / 74 + z() * 4, [X, Y] = rand(a, 0, 1.02 + z() * 0.05); halm(X, Y, (5 + z() * 7) * gr, ["#6FA040", "#4B7A2C", "#83B24C", "#3F6B27"][i % 4], 1.2 * gr); }
+  if (oben && o.schild) { const X = x + R * 1.17 * gr, Y = y - R * 0.5 * gr, g = gr; p.kreis(X, Y + 30 * g, 9 * g, 2.6 * g, "#0A0F08", 0.35); p.kasten(X - 1.8 * g, Y, 3.6 * g, 30 * g, dunkel("#7A5230"), 1); p.eck([[X - 29 * g, Y - 9 * g], [X + 25 * g, Y - 10 * g], [X + 31 * g, Y - 1 * g], [X + 25 * g, Y + 8 * g], [X - 28 * g, Y + 8 * g]], dunkel("#B98A54"), 1); p.strich([[X - 27 * g, Y + 3 * g], [X + 24 * g, Y + 2 * g]], "#6E4A2A", 0.35, 0.7 * g); p.schrift(o.schild, X - 1 * g, Y - 0.8 * g, 9 * g, dunkel("#2A1808"), 1); }
+  if (o.g && (o.namen || cam >= 0.999)) malOrte(p, B, H, x, cam >= 0.999 ? y : w.cy, w.r, o);
+  // Verläufe immer auf ganzen Punkten und ohne Überlappung, sonst entstehen feine Streifen
+  if (o.unten) { const n = 18, h = o.hoehe || 48; const y0 = i => Math.round(o.unten - h * 0.8 + i * h / n); for (let i = 0; i < n; i++) p.kasten(0, y0(i), B, y0(i + 1) - y0(i), "#0B110C", (o.deckt || 1) * (i + 1) / n); p.kasten(0, y0(n), B, H, "#0B110C", o.deckt || 1); }
+  if (o.rechts) { const x0 = Math.round(o.rechts) - 40; for (let i = 0; i < 18; i++) p.kasten(x0 + i * 3, 0, 3, H, "#0B110C", (i + 1) / 18); p.kasten(x0 + 54, 0, B, H, "#0B110C", 1); }
+  if (o.oben) { const y0 = i => Math.round(i * o.oben / 14); for (let i = 0; i < 14; i++) p.kasten(0, y0(i), B, y0(i + 1) - y0(i), "#0B110C", 0.78 * (1 - i / 14)); }
+}
+// Ortsnamen und Fadenkreuz im Satellitenbild. r = halbe Kante des Bildes in Punkten
+function malOrte(p, B, H, x, y, r, o) {
+  const [gx, gy] = kachelort(o.g, 0), m = r / (o.km / kachelkm(o.g, 0)), felder = [[x, y]], ganz = (o.cam || 0) >= 0.999, s = ganz ? 10.5 : 9;
+  if (o.namen) for (const [n, lat, lon] of ORTE.concat(STAEDTE)) { const [a, b] = kachelort({ lat, lon }, 0), X = x + (a - gx - Math.round(a - gx)) * m, Y = y + (b - gy) * m, br = n.length * s * 0.3; if (ganz ? X < br + 4 || X > B - br - 4 || Y < (o.oben || 0) || Y > (o.unten || H) - 16 : Math.hypot(Math.abs(X - x) + br * 0.7, Y - y) > r * 0.9) continue; if (felder.some(q => Math.abs(q[0] - X) < 74 && Math.abs(q[1] - Y) < 17)) continue; felder.push([X, Y]); p.kreis(X, Y, 2.8, 2.8, "#0A1520", 0.7); p.kreis(X, Y, 1.7, 1.7, "#FFE08A", 1); for (const [u, v] of [[0.8, 0.8], [-0.8, 0.8], [0.8, -0.8], [-0.8, -0.8]]) p.schrift(n, X + u, Y + s + v, s, "#0A1520", 0.55); p.schrift(n, X, Y + s, s, "#FFFFFF", 1); }
+  const k = ganz ? 1.5 : 0.8; ellipsenring(p, x, y, 8.2 * k, 8.2 * k, 5.4 * k, 5.4 * k, "#0A1520", 0.4); ellipsenring(p, x, y, 7.6 * k, 7.6 * k, 6 * k, 6 * k, "#FF6B5E", 1); p.kreis(x, y, 1.6 * k, 1.6 * k, "#FF6B5E", 1);
+}
+function tageslicht(t, ort) { return Math.max(0, Math.min(1, (hoehe(sonne(t), t, ort).h + 7) / 13)); }
+
 /* ---------- WIDGET ---------- */
 
 const WEISS = new Color("#FFFFFF"), GRAU = new Color("#FFFFFF", 0.8), GOLD = new Color("#FFD98A");
-const REIHE = ["live", "glas", "kugel"], NAME = { live: "Durch die Erde", glas: "Gläserne Erde", kugel: "Tag und Nacht" }, SYMBOL = { live: "eye.fill", glas: "globe.asia.australia.fill", kugel: "sun.horizon.fill" };
+const REIHE = ["live", "glas", "kugel"], NAME = { live: "Erdloch", nah: "Andere Seite", glas: "Gläserne Erde", kugel: "Tag und Nacht" }, SYMBOL = { live: "circle.inset.filled", glas: "globe.asia.australia.fill", kugel: "sun.horizon.fill" };
 
-// Holt den Ausschnitt um den Gegenpunkt, höchstens alle zwei Stunden (rund 0,8 MB). Antippen nimmt den Speicher.
+// Holt den Ausschnitt um den Gegenpunkt, höchstens alle zwei Stunden (rund 1 MB). Antippen nimmt den Speicher.
 async function holeBlick(ort) {
-  const g = gegenpunkt(ort), st = lies("erdtunnel-blick"), passt = st && weg(st.g, g).km < 60, datei = pfadZu("erdtunnel-blick.jpg"), da = passt && lager.fileExists(datei);
+  const g = gegenpunkt(ort), st = lies("erdloch-blick"), passt = st && weg(st.g, g).km < 60, datei = pfadZu("erdloch-blick.jpg"), da = passt && lager.fileExists(datei);
   if (da && (aktion() || jetzt - st.geholt < 115 * MIN)) return st;
-  const [fx, fy] = kachelort(g, KZ), liste = []; for (let y = Math.floor(fy - KR); y <= Math.floor(fy + KR); y++) for (let x = Math.floor(fx - KR); x <= Math.floor(fx + KR); x++) if (y >= 0 && y < 2 ** KZ) liste.push([x, y]);
+  const Z = KZ + 1, K2 = 2 * KR, [fx, fy] = kachelort(g, Z), liste = []; for (let y = Math.floor(fy - K2); y <= Math.floor(fy + K2); y++) for (let x = Math.floor(fx - K2); x <= Math.floor(fx + K2); x++) if (y >= 0 && y < 2 ** Z) liste.push([x, y]);
   for (const s of satelliten(g, jetzt)) {
     if (s.tag && da && !st.tag && jetzt - st.von < 12 * STD) break;   // ein wenige Stunden altes Bild ist besser als das von gestern
     try {
-      const hol = async ([x, y], wann) => { const { a, kopf } = await lade(s.url(KZ, x, y, wann), "bild"), b = Image.fromData(a); if (!b) throw new Error("Kachel unlesbar"); return { b, wann: kopf["layer-time-actual"] }; };
+      const hol = async ([x, y], wann) => { const { a, kopf } = await lade(s.url(Z, x, y, wann), "bild"), b = Image.fromData(a); if (!b) throw new Error("Kachel unlesbar"); return { b, wann: kopf["layer-time-actual"] }; };
       const erste = await hol(liste[0]), wann = s.tag ? undefined : erste.wann, bilder = [erste].concat(await Promise.all(liste.slice(1).map(q => hol(q, wann))));
-      const c = new DrawContext(), k = 512, seite = 2 * KR * k; c.size = new Size(Math.round(seite), Math.round(seite)); c.opaque = true; c.respectScreenScale = false;
-      for (const u of [3, 0]) liste.forEach(([x, y], i) => c.drawImageInRect(bilder[i].b, new Rect(Math.round((x - fx + KR) * k) - u, Math.round((y - fy + KR) * k) - u, k + 1 + 2 * u, k + 1 + 2 * u))); /* erst etwas größer, damit keine Nähte bleiben */ lager.write(datei, Data.fromJPEG(c.getImage()));
-      const neu = { g, geholt: jetzt, von: s.tag ? jetzt - TAG : Date.parse(wann) || jetzt - STD, tag: !!s.tag, name: s.name }; merke("erdtunnel-blick", neu); return neu;
+      const c = new DrawContext(), k = 256, seite = 2 * K2 * k; c.size = new Size(Math.round(seite), Math.round(seite)); c.opaque = true; c.respectScreenScale = false;
+      for (const u of [2, 0]) liste.forEach(([x, y], i) => c.drawImageInRect(bilder[i].b, new Rect(Math.round((x - fx + K2) * k) - u, Math.round((y - fy + K2) * k) - u, k + 1 + 2 * u, k + 1 + 2 * u))); /* erst etwas größer, damit keine Nähte bleiben */ lager.write(datei, Data.fromJPEG(c.getImage()));
+      const neu = { g, geholt: jetzt, von: s.tag ? jetzt - TAG : Date.parse(wann) || jetzt - STD, tag: !!s.tag, name: s.name }; merke("erdloch-blick", neu); return neu;
     } catch (e) { schritte.push(s.name + ": " + e.message); }
   }
   return da ? st : null;
@@ -513,45 +555,53 @@ async function holeBlick(ort) {
 function maleAnsicht(art, f, B, H, unten, t, ort, foto) {
   const m = Math.min(2, Math.sqrt(470000 / (B * H))), c = new DrawContext(); c.size = new Size(Math.round(B * m), Math.round(H * m)); c.opaque = true; c.respectScreenScale = false;
   const p = stift(c, m, foto), klein = f === "small", mittel = f === "medium", hoch = f === "hoch", frei = H - unten, g = gegenpunkt(ort), x = mittel ? H / 2 + 4 : B / 2, ruhig = mittel ? [H, H] : [B, frei];
-  if (art === "live") { const r = klein ? 47 : mittel ? H / 2 - 30 : hoch ? 128 : frei / 2 - 34; malTunnel(p, B, H, { x, y: klein ? frei / 2 + 5 : mittel ? H / 2 : hoch ? frei / 2 + 14 : frei / 2 + 16, r, R: klein ? 74 : mittel ? H / 2 - 4 : hoch ? 205 : frei / 2 + 30, da: !!foto, g, km: KR * kachelkm(g, KZ), namen: !klein && !mittel, unten: mittel ? 0 : frei + (klein ? 8 : 4), oben: klein || mittel ? 0 : 60 }); }
+  const loch = { da: !!foto, g, km: KR * kachelkm(g, KZ), tag: tageslicht(t, ort), licht: tageslicht(t, g), voll: Math.max(B, H) / 2 };
+  if (art === "nah") malLoch(p, B, H, Object.assign(loch, { x: B / 2, y: H / 2, R: 60, cam: 1, namen: !klein, unten: klein ? H - 40 : mittel ? H - 44 : H - 96, hoehe: 40, deckt: 0.72, oben: klein || mittel ? 0 : 58 }));
+  else if (art === "live") malLoch(p, B, H, Object.assign(loch, { x: klein ? B / 2 : mittel ? H / 2 + 2 : hoch ? B / 2 - 10 : B / 2 - 14, y: klein ? frei / 2 + 2 : mittel ? H / 2 + 2 : hoch ? frei / 2 + 24 : frei / 2 + 20, R: klein ? 56 : mittel ? H / 2 - 18 : hoch ? 134 : frei / 2 - 26, schild: klein || mittel ? "" : punkte(dicke(ort.lat)) + " km", unten: mittel ? 0 : frei + (klein ? 12 : 8), rechts: mittel ? H + 22 : 0, oben: klein || mittel ? 0 : 58 }));
   else { const y = klein ? frei / 2 + 4 : mittel ? H / 2 : hoch ? frei / 2 + 24 : frei / 2 + 12, r = klein ? frei / 2 - 7 : mittel ? H / 2 - 16 : hoch ? Math.min(B / 2 - 30, frei / 2 - 36) : frei / 2 - 24; if (art === "glas") malGlas(p, B, H, { obenFrei: 58, ort, x, y, r, ruhig, namen: !klein && !mittel }); else malErde(p, B, H, { t, ort: g, lat: g.lat * 0.7, lon: g.lon, x, y, r, ruhig }); }
   return c.getImage();
 }
 function textfuer(art, t, ort, blick) {
-  const i = gegeninfos(t, ort); if (art === "live") return Object.assign(i, { bild: bildzeit(blick, t) });
+  const i = gegeninfos(t, ort); if (art === "live") return Object.assign(i, { bild: bildzeit(blick, t) }); if (art === "nah") return Object.assign(i, { bild: bildzeit(blick, t), titel: i.kurz + ", " + i.liste[0][1], zeilen: [i.zeilen[0], i.zeilen[1]] });
   if (art === "glas") return Object.assign(i, { titel: "Unter dir: " + i.kurz, zeilen: ["So liegen die Länder, wenn du nach unten schaust", "Spiegelverkehrt, weil du sie von innen siehst"] });
   const e = infos("erde", t, ort), drueben = i.uhr.split(", ")[1]; return Object.assign(i, { titel: "Drüben ist " + drueben + ", " + e.titel.split(",")[0].replace("Bei dir ist", "bei dir"), zeilen: [e.zeilen[0], e.zeilen[1]], listentitel: e.listentitel, liste: e.liste });
 }
 
 async function baueWidget(f) {
-  const ort = await meinOrt(), wunsch = (/live|glas|kugel/.exec(String(args.widgetParameter || "").toLowerCase()) || ["live"])[0], a = aktion() || "", z = zustand({ art: wunsch }, 1e7), t = jetzt, w = new ListWidget(); w.refreshAfterDate = new Date(jetzt + 20 * MIN);
-  if (a.startsWith("ansicht-") && NAME[a.slice(8)]) z.wert.art = a.slice(8); if (!NAME[z.wert.art]) z.wert.art = wunsch; z.sichern(); const art = z.wert.art;
+  const ort = await meinOrt(), wunsch = (/nah|glas|kugel/.exec(String(args.widgetParameter || "").toLowerCase()) || ["live"])[0], a = aktion() || "", z = zustand({ art: wunsch, seit: 0 }, 1e7), t = jetzt, w = new ListWidget(); w.refreshAfterDate = new Date(jetzt + 20 * MIN);
+  if (a.startsWith("ansicht-") && NAME[a.slice(8)]) { z.wert.art = a.slice(8); z.wert.seit = jetzt; } if (z.wert.art === "nah" && wunsch !== "nah" && jetzt - z.wert.seit > 30 * MIN) z.wert.art = "live";   // nach einer halben Stunde ist wieder das Loch zu sehen
+  if (!NAME[z.wert.art]) z.wert.art = wunsch; z.sichern(); const art = z.wert.art;
   if (f.startsWith("accessory")) {
     const i = gegeninfos(t, ort); if (f === "accessoryInline") { w.addText("Gegenüber: " + i.uhr); return w; }
     const teile = f === "accessoryCircular" ? [["drüben", Font.systemFont(9)], [i.uhr.split(" ")[1], Font.boldSystemFont(15)]] : [["Gegenüber: " + i.kurz, Font.boldSystemFont(14)], [i.uhr, Font.systemFont(12)], [i.zeilen[1].split(": ")[1], Font.systemFont(12)]];
     if (f === "accessoryCircular") w.addAccessoryWidgetBackground = true; teile.forEach(([x, s]) => { const q = w.addText(x); q.font = s; q.lineLimit = 1; q.minimumScaleFactor = 0.6; if (f === "accessoryCircular") q.centerAlignText(); }); return w;
   }
-  const blick = await holeBlick(ort), foto = blick && art === "live" ? lager.readImage(pfadZu("erdtunnel-blick.jpg")) : null, i = textfuer(art, t, ort, blick);
-  const [B, H] = masse(f), rand = 14, innen = B - 2 * rand, klein = f === "small", mittel = f === "medium", hoch = f === "hoch", unten = klein ? 48 : mittel ? 0 : hoch ? 144 + i.liste.length * 19 : 122;
+  const blick = await holeBlick(ort), foto = blick && (art === "live" || art === "nah") ? lager.readImage(pfadZu("erdloch-blick.jpg")) : null, i = textfuer(art, t, ort, blick);
+  const [B, H] = masse(f), rand = 14, innen = B - 2 * rand, klein = f === "small", mittel = f === "medium", hoch = f === "hoch", nah = art === "nah", unten = klein ? 48 : mittel ? 0 : hoch && !nah ? 144 + i.liste.length * 19 : 122, gegen = { live: "nah", nah: "live", glas: "kugel", kugel: "glas" }[art], tipptext = { nah: "Ins Loch hineinzoomen", live: "Zurück zum Loch", glas: NAME.glas, kugel: NAME.kugel }[gegen];
   w.backgroundImage = maleAnsicht(art, f, B, H, unten, t, ort, foto); w.setPadding(klein ? 10 : mittel ? 8 : rand, rand, klein ? 10 : mittel ? 8 : rand, rand);
   const zeile = (ziel, x, s, farbe, k) => { const q = ziel.addStack(); q.centerAlignContent(); schreib(q, x, s, farbe, k || 0.7); q.addSpacer(); };
-  const tasten = (ziel, K, luecke) => REIHE.forEach((x, j) => { if (j) ziel.addSpacer(luecke); knopf(ziel, SYMBOL[x], NAME[x], "ansicht-" + x, K, false, x === art ? new Color("#FFFFFF", 0.36) : new Color("#000000", 0.4)); });
+  const tasten = (ziel, K, luecke) => REIHE.forEach((x, j) => { if (j) ziel.addSpacer(luecke); knopf(ziel, SYMBOL[x], NAME[x], "ansicht-" + x, K, false, x === (nah ? "live" : art) ? new Color("#FFFFFF", 0.36) : new Color("#000000", 0.4)); });
 
-  if (klein) { // ein Tipp zeigt die nächste Ansicht
-    const n = REIHE[(REIHE.indexOf(art) + 1) % REIHE.length], o = w.addStack(); o.layoutVertically(); o.size = new Size(innen, H - 20); tippbar(o, NAME[n] + " zeigen", "ansicht-" + n); o.addSpacer();
+  if (klein) { // ein Tipp zoomt hinein und wieder heraus
+    const o = w.addStack(); o.layoutVertically(); o.size = new Size(innen, H - 20); tippbar(o, tipptext, "ansicht-" + gegen); o.addSpacer();
     zeile(o, art === "kugel" ? "Tag und Nacht" : i.kurz, Font.boldSystemFont(13), WEISS, 0.6); zeile(o, art === "glas" ? "genau unter dir" : i.uhr, Font.systemFont(11), GRAU, 0.7); return w;
   }
+  const flaeche = (ziel, b, h) => { const g = ziel.addStack(); g.size = new Size(b, h); if (art === "live" || nah) tippbar(g, tipptext, "ansicht-" + gegen); g.addSpacer(); };
+  if (mittel && nah) {
+    flaeche(w, innen, H - 16 - 36); w.addSpacer(4); const o = w.addStack(); o.size = new Size(innen, 32); o.centerAlignContent(); const l = o.addStack(); l.layoutVertically(); l.size = new Size(innen - 3 * 32 - 2 * 8 - 8, 32);
+    zeile(l, i.titel, Font.semiboldSystemFont(12), WEISS, 0.6); zeile(l, i.bild + ", dort " + i.uhr, Font.systemFont(10), GRAU, 0.6); o.addSpacer(); tasten(o, 32, 8); return w;
+  }
   if (mittel) {
-    const q0 = w.addStack(); q0.addSpacer(H - rand + 2); const b = B - H - 2 - rand, o = q0.addStack(); o.layoutVertically(); o.size = new Size(b, H - 16); o.addSpacer(4);
+    const q0 = w.addStack(); flaeche(q0, H - rand + 2, H - 16); const b = B - H - 2 - rand, o = q0.addStack(); o.layoutVertically(); o.size = new Size(b, H - 16); o.addSpacer(4);
     zeile(o, NAME[art], Font.mediumSystemFont(11), GOLD); schreib(o, i.titel, Font.boldSystemFont(15), WEISS, 0.7, 2); o.addSpacer(3);
     (art === "live" ? ["Dort ist es " + i.uhr, i.zeilen[1].split(": ")[1], i.bild] : art === "glas" ? [i.liste[0][1], punkte(dicke(ort.lat)) + " km durch die Erde"] : i.zeilen[0].split(/, (?=Mitternacht)/)).forEach(x => zeile(o, x, Font.systemFont(11), GRAU, 0.65));
     o.addSpacer(); const k = o.addStack(); k.size = new Size(b, 32); k.centerAlignContent(); tasten(k, 32, 10); k.addSpacer(); return w;
   }
-  const k = w.addStack(); k.size = new Size(innen, 38); const kl = k.addStack(); kl.layoutVertically(); schreib(kl, NAME[art], Font.boldSystemFont(hoch ? 20 : 18), WEISS); schreib(kl, art === "live" ? i.bild : TAGE[new Date(t).getDay()] + ", " + datum(t) + ", " + uhr(t) + " Uhr", Font.mediumSystemFont(12), GRAU, 0.7); k.addSpacer();
-  w.addSpacer();
+  const k = w.addStack(); k.size = new Size(innen, 38); const kl = k.addStack(); kl.layoutVertically(); schreib(kl, NAME[art], Font.boldSystemFont(hoch ? 20 : 18), WEISS); schreib(kl, art === "live" || nah ? i.bild + (nah ? ", " + punkte(2 * KR * kachelkm(i.g, KZ) * B / Math.max(B, H) / 10) + "0 km breit" : "") : TAGE[new Date(t).getDay()] + ", " + datum(t) + ", " + uhr(t) + " Uhr", Font.mediumSystemFont(12), GRAU, 0.7); k.addSpacer();
+  flaeche(w, innen, H - 2 * rand - 38 - (unten - rand - 14));
   const o = w.addStack(); o.layoutVertically(); o.size = new Size(innen, unten - rand - 14); o.addSpacer();
   zeile(o, i.titel, Font.boldSystemFont(16), WEISS, 0.7); o.addSpacer(2); i.zeilen.forEach(x => zeile(o, x, Font.systemFont(12), GRAU, 0.7));
-  if (hoch) { o.addSpacer(8); zeile(o, i.listentitel, Font.semiboldSystemFont(12), GOLD); i.liste.forEach(([l, r]) => { o.addSpacer(2); const q = o.addStack(); q.size = new Size(innen, 17); q.centerAlignContent(); schreib(q, l, Font.mediumSystemFont(12), WEISS); q.addSpacer(); schreib(q, r, Font.systemFont(12), GRAU, 0.7); }); }
+  if (hoch && !nah) { o.addSpacer(8); zeile(o, i.listentitel, Font.semiboldSystemFont(12), GOLD); i.liste.forEach(([l, r]) => { o.addSpacer(2); const q = o.addStack(); q.size = new Size(innen, 17); q.centerAlignContent(); schreib(q, l, Font.mediumSystemFont(12), WEISS); q.addSpacer(); schreib(q, r, Font.systemFont(12), GRAU, 0.7); }); }
   o.addSpacer(8); const u = o.addStack(); u.size = new Size(innen, 36); u.centerAlignContent(); u.addSpacer(); tasten(u, 36, 26); u.addSpacer();
   return w;
 }
@@ -559,44 +609,48 @@ async function baueWidget(f) {
 /* ---------- ANSICHT IN DER APP ---------- */
 
 async function zeigeApp() {
-  const ort = await meinOrt(), blick = await holeBlick(ort), v = new WebView(), fest = { G, STUNDE, TAGMS, MONDL, MONDB, BAHN, LAND, STAEDTE, Z64, ARTEN, MONATE, TAGE, ORTE, SCHICHTEN, KZ, KR, NAME }, pfeile = { sg, cg, rund, halb, tageSeit, jahrh, koerper, uhr, datum, zehner, punkte, grob };
-  const helfer = "const " + Object.entries(fest).map(([n, w]) => n + "=" + JSON.stringify(w)).concat(Object.entries(pfeile).map(([n, w]) => n + "=" + String(w))).join(",") + ";\n" + [schiefe, zuHimmel, sonne, mond, bahnort, planet, praezession, hoehe, durchgaenge, tagesanfang, sonnenort, mische, zahl64, landliste, weltraum, schatten, halbkugel, malErde, ortszeit, infos, gegenpunkt, weg, anLand, meer, dicke, grad, richtung, gegeninfos, kachelort, kachelkm, satelliten, bildzeit, kreisring, malTunnel, malGlas, textfuer].map(String).join("\n");
-  await v.loadHTML(SEITE().replace("__ORT__", () => JSON.stringify(ort)).replace("__BLICK__", () => JSON.stringify(blick)).replace("__BILD__", () => JSON.stringify(blick ? lager.read(pfadZu("erdtunnel-blick.jpg")).toBase64String() : "")).replace("__TECHNIK__", () => JSON.stringify(technik().concat(schritte))).replace("__HELFER__", () => helfer)); await v.present(true);
+  const ort = await meinOrt(), blick = await holeBlick(ort), v = new WebView(), fest = { G, STUNDE, TAGMS, MONDL, MONDB, BAHN, LAND, STAEDTE, Z64, ARTEN, MONATE, TAGE, ORTE, SCHICHTEN, WAND, KZ, KR, NAME }, pfeile = { sg, cg, rund, halb, tageSeit, jahrh, koerper, uhr, datum, zehner, punkte, grob };
+  const helfer = "const " + Object.entries(fest).map(([n, w]) => n + "=" + JSON.stringify(w)).concat(Object.entries(pfeile).map(([n, w]) => n + "=" + String(w))).join(",") + ";\n" + [schiefe, zuHimmel, sonne, mond, bahnort, planet, praezession, hoehe, durchgaenge, tagesanfang, sonnenort, mische, zahl64, landliste, weltraum, schatten, halbkugel, malErde, ortszeit, infos, gegenpunkt, weg, anLand, meer, dicke, grad, richtung, gegeninfos, kachelort, kachelkm, satelliten, bildzeit, wandfarbe, ellipsenring, malLoch, malOrte, tageslicht, malGlas, textfuer].map(String).join("\n");
+  await v.loadHTML(SEITE().replace("__ORT__", () => JSON.stringify(ort)).replace("__BLICK__", () => JSON.stringify(blick)).replace("__BILD__", () => JSON.stringify(blick ? lager.read(pfadZu("erdloch-blick.jpg")).toBase64String() : "")).replace("__TECHNIK__", () => JSON.stringify(technik().concat(schritte))).replace("__HELFER__", () => helfer)); await v.present(true);
 }
 
 function SEITE() { return String.raw`<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>
-*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}body{background:#120c08;color:#fff;font:15px/1.4 -apple-system,Inter,sans-serif;-webkit-user-select:none;user-select:none}
-#b{position:relative;height:60vh;min-height:400px;overflow:hidden}canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}body{background:#0b110c;color:#fff;font:15px/1.4 -apple-system,Inter,sans-serif;-webkit-user-select:none;user-select:none}
+#b{position:relative;height:60vh;min-height:400px;overflow:hidden;transition:height .45s}.nah #b{height:82vh}canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #t{position:absolute;left:20px;right:20px;top:calc(14px + env(safe-area-inset-top));pointer-events:none;text-shadow:0 1px 5px #000c}#t b{display:block;font-size:26px;line-height:1.15}#t span{color:#ffd98a;font-weight:600;font-variant-numeric:tabular-nums}
 button{font:600 15px/1 -apple-system,Inter,sans-serif;color:#fff;background:#ffffff1c;border:0;border-radius:22px;height:44px;min-width:44px;padding:0 14px}button[aria-pressed=true]{background:#fff;color:#1a100a}button:disabled{opacity:.35}
 #a,#r{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px}#a button{padding:0 4px;font-size:14px}#r{grid-template-columns:1fr auto auto auto}
 main{padding:14px 20px calc(30px + env(safe-area-inset-bottom));max-width:640px;margin:auto}h1{font-size:22px;line-height:1.25;margin:16px 0 4px}#z p{color:#ffffffc4}h2{font-size:14px;color:#ffd98a;margin:18px 0 4px}#l div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid #ffffff18}#l span{color:#ffffffc4;text-align:right}
 footer{font-size:12px;color:#ffffffa0;margin-top:20px}footer p{margin:8px 0}summary{padding:8px 0;min-height:36px}
 </style></head><body><div id="b"><canvas id="c"></canvas><div id="t"><b></b><span></span></div></div>
-<main><div id="a"></div><div id="r"><button id="pl">Hineinfallen</button><button id="mi" aria-label="Weiter weg">−</button><button id="pu" aria-label="Näher ran">+</button><button id="j">Zu mir</button></div><h1 id="h"></h1><div id="z"></div><h2 id="lt"></h2><div id="l"></div>
+<main><div id="a"></div><div id="r"><button id="pl">Hineinzoomen</button><button id="mi" aria-label="Weiter weg">−</button><button id="pu" aria-label="Näher ran">+</button><button id="j">Zu mir</button></div><h1 id="h"></h1><div id="z"></div><h2 id="lt"></h2><div id="l"></div>
 <footer><p id="o"></p><p>Satellitenbilder: NASA GIBS (GOES von NOAA, sonst NOAA-20 vom Vortag). Dein Standort bleibt auf dem iPhone, abgerufen werden nur grobe Kacheln der Gegenseite. Landflächen: Natural Earth. Temperaturen im Erdinneren sind Schätzungen.</p><details><summary>Technik</summary><div id="te"></div></details></footer></main><script>
 const ORT=__ORT__,BLICK=__BLICK__,BILD=__BILD__,TECHNIK=__TECHNIK__,$=i=>document.getElementById(i);
 __HELFER__
-const DAUER=15,D=12740,HITZE=[[0,10],[35,500],[660,1600],[2890,3700],[5150,5200],[6370,5500]];
-let art='live',ort={...ORT},zoom=KZ,fall=-1,W=0,H=0,vor=0,zuletzt=0,sat=0,frisch=0,alter=0;const c=$('c').getContext('2d',{alpha:false}),dpr=Math.min(2,devicePixelRatio||1),alt=new Image();if(BILD)alt.src='data:image/jpeg;base64,'+BILD;
+const D=12740,HITZE=[[0,10],[35,500],[660,1600],[2890,3700],[5150,5200],[6370,5500]];
+let art='live',ort={...ORT},zoom=KZ,cam=0,ziel=0,W=0,H=0,vor=0,zuletzt=0,sat=0,frisch=0,alter=0;const c=$('c').getContext('2d',{alpha:false}),dpr=Math.min(2,devicePixelRatio||1),alt=new Image();if(BILD)alt.src='data:image/jpeg;base64,'+BILD;
 const linie=q=>{c.beginPath();q.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y))},al=a=>c.globalAlpha=Math.max(0,Math.min(1,a)),kacheln=new Map();
-function kachel(s,z,x,y){const u=s.url(z,x,y);let k=kacheln.get(u);if(!k){if(kacheln.size>160)kacheln.clear();k=new Image();k.onerror=()=>{k.weg=1};k.src=u;kacheln.set(u,k)}return k}
-const amOrt=()=>Math.abs(ort.lat-ORT.lat)+Math.abs(ort.lon-ORT.lon)<.01;
-function karte(x,y,b,h){const g=gegenpunkt(ort),S=satelliten(g,Date.now()),r=b/2,k=r/KR,[fx,fy]=kachelort(g,zoom),mx=x+r,my=y+r,u=Math.max(r,H*.62*(fall>.9?1:0));c.save();c.beginPath();c.rect(mx-u,my-u,2*u,2*u);c.clip();al(1);c.fillStyle='#17506F';c.fillRect(mx-u,my-u,2*u,2*u);
- alter=zoom===KZ&&amOrt()&&alt.naturalWidth;if(alter)c.drawImage(alt,x,y,b,h);let kaputt=0,n=0;frisch=0;for(let j=Math.floor(fy-u/k);j<=Math.floor(fy+u/k);j++)for(let i=Math.floor(fx-u/k);i<=Math.floor(fx+u/k);i++){if(j<0||j>=2**zoom)continue;n++;const q=kachel(S[Math.min(sat,S.length-1)],zoom,i,j);if(q.weg)kaputt++;else if(q.naturalWidth){frisch++;c.drawImage(q,Math.floor(mx+(i-fx)*k),Math.floor(my+(j-fy)*k),Math.ceil(k)+1,Math.ceil(k)+1)}}if(n&&kaputt===n&&sat<S.length-1)sat++;c.restore()}
-const p={eck(q,f,a){al(a);c.fillStyle=f;linie(q);c.fill()},kreis(x,y,rx,ry,f,a){al(a);c.fillStyle=f;c.beginPath();c.ellipse(x,y,Math.max(0,rx),Math.max(0,ry),0,0,7);c.fill()},kasten(x,y,b,h,f,a){al(a);c.fillStyle=f;c.fillRect(x,y,b,h)},strich(q,f,a,d){al(a);c.strokeStyle=f;c.lineWidth=d;linie(q);c.stroke()},bild:karte,schrift(t,x,y,g,f,a){al(a);c.fillStyle=f;c.font='600 '+(g+1.5)+'px -apple-system,Inter,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(t,x,y)}};
+function kachel(s,z,x,y){const u=s.url(z,x,y);let k=kacheln.get(u);if(!k){if(kacheln.size>220)kacheln.clear();k=new Image();k.onerror=()=>{k.weg=1};k.src=u;kacheln.set(u,k)}return k}
+const amOrt=()=>Math.abs(ort.lat-ORT.lat)+Math.abs(ort.lon-ORT.lon)<.01,sanft=x=>x*x*(3-2*x);
+// Erst das gespeicherte Bild, darüber die frischen Kacheln, ganz unten im Loch noch eine Stufe feiner
+function karte(x,y,b,h){const g=gegenpunkt(ort),S=satelliten(g,Date.now()),r=b/2,K=r/KR,mx=x+r,my=y+r,L=Math.max(0,x),P=Math.min(W,x+b),T=Math.max(0,y),U=Math.min(H,y+h);if(P<=L||U<=T)return;c.save();c.beginPath();c.rect(L,T,P-L,U-T);c.clip();al(1);c.fillStyle='#17506F';c.fillRect(L,T,P-L,U-T);
+ alter=zoom===KZ&&amOrt()&&alt.naturalWidth;if(alter)c.drawImage(alt,x,y,b,h);let kaputt=0,n=0;frisch=0;for(const z of cam>=1&&K*dpr>700?[zoom+1,zoom+2]:[zoom+1]){const k=K/2**(z-zoom),[fx,fy]=kachelort(g,z);for(let j=Math.floor(fy-(my-T)/k);j<=Math.floor(fy+(U-my)/k);j++)for(let i=Math.floor(fx-(mx-L)/k);i<=Math.floor(fx+(P-mx)/k);i++){if(j<0||j>=2**z)continue;const q=kachel(S[Math.min(sat,S.length-1)],z,i,j);n++;if(q.weg)kaputt++;else if(q.naturalWidth){frisch++;c.drawImage(q,Math.floor(mx+(i-fx)*k),Math.floor(my+(j-fy)*k),Math.ceil(k)+1,Math.ceil(k)+1)}}}if(n&&kaputt===n&&sat<S.length-1)sat++;c.restore()}
+const p={eck(q,f,a){al(a);c.fillStyle=f;linie(q);c.fill()},kreis(x,y,rx,ry,f,a){al(a);c.fillStyle=f;c.beginPath();c.ellipse(x,y,Math.max(0,rx),Math.max(0,ry),0,0,7);c.fill()},kasten(x,y,b,h,f,a){al(a);c.fillStyle=f;c.fillRect(x,y,b,h)},strich(q,f,a,d){al(a);c.strokeStyle=f;c.lineWidth=d;linie(q);c.stroke()},bild:karte,schrift(t,x,y,g,f,a){al(a);c.fillStyle=f;c.font='600 '+(g+1)+'px -apple-system,Inter,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(t,x,y)}};
 function mass(){W=$('b').clientWidth;H=$('b').clientHeight;$('c').width=W*dpr;$('c').height=H*dpr;c.setTransform(dpr,0,0,dpr,0,0)}
-function text(){const i=textfuer(art,Date.now(),ort,null);$('h').textContent=i.titel;$('z').replaceChildren(...i.zeilen.concat(art==='live'?[]:'Zieh an der Kugel, um einen anderen Ort auszuprobieren').map(x=>{const e=document.createElement('p');e.textContent=x;return e}));$('lt').textContent=i.listentitel;$('l').replaceChildren(...i.liste.map(([a,b])=>{const d=document.createElement('div'),x=document.createElement('b'),y=document.createElement('span');x.textContent=a;y.textContent=b;d.append(x,y);return d}))}
-function knoepfe(){[...$('a').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.x===art));$('pl').textContent=fall<0?'Hineinfallen':'Anhalten';$('mi').disabled=art!=='live'||zoom<=2;$('pu').disabled=art!=='live'||zoom>=6}
-$('a').append(...Object.entries({live:'Live',glas:'Glaskugel',kugel:'Tag & Nacht'}).map(([x,n])=>{const b=document.createElement('button');b.textContent=n;b.dataset.x=x;b.onclick=()=>{art=x;fall=-1;knoepfe();text()};return b}));
-$('pl').onclick=()=>{fall=fall<0?0:-1;art='live';knoepfe();text()};$('mi').onclick=()=>{zoom--;knoepfe()};$('pu').onclick=()=>{zoom++;knoepfe()};$('j').onclick=()=>{ort={...ORT};zoom=KZ;sat=0;fall=-1;knoepfe();text()};
-let z0=null;$('c').onpointerdown=e=>{z0=[e.clientX,e.clientY];$('c').setPointerCapture(e.pointerId)};$('c').onpointermove=e=>{if(!z0||art==='live')return;const k=art==='glas'?1:-1;ort.lon=halb(ort.lon-(e.clientX-z0[0])*.4);ort.lat=Math.max(-85,Math.min(85,ort.lat+k*(e.clientY-z0[1])*.4));z0=[e.clientX,e.clientY];sat=0};$('c').onpointerup=$('c').onpointercancel=()=>{z0=null};
+function text(){const i=textfuer(art,Date.now(),ort,null),tipp=art!=='live'?'Zieh an der Kugel, um einen anderen Ort auszuprobieren':ziel?'Zieh am Bild, um dich umzusehen. Ein Tipp bringt dich wieder nach oben':'Tipp aufs Loch, um hineinzuzoomen';$('h').textContent=i.titel;$('z').replaceChildren(...i.zeilen.concat(tipp).map(x=>{const e=document.createElement('p');e.textContent=x;return e}));$('lt').textContent=i.listentitel;$('l').replaceChildren(...i.liste.map(([a,b])=>{const d=document.createElement('div'),x=document.createElement('b'),y=document.createElement('span');x.textContent=a;y.textContent=b;d.append(x,y);return d}))}
+function knoepfe(){[...$('a').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.x===art));$('pl').textContent=ziel?'Wieder hoch':'Hineinzoomen';$('mi').disabled=art!=='live'||zoom<=2;$('pu').disabled=art!=='live'||zoom>=5;document.body.classList.toggle('nah',art==='live'&&ziel===1&&cam>=1)}
+function wechsle(){art='live';ziel=ziel?0:1;knoepfe();text()}
+$('a').append(...Object.entries({live:'Erdloch',glas:'Glaskugel',kugel:'Tag & Nacht'}).map(([x,n])=>{const b=document.createElement('button');b.textContent=n;b.dataset.x=x;b.onclick=()=>{art=x;ziel=cam=0;knoepfe();text()};return b}));
+$('pl').onclick=wechsle;$('mi').onclick=()=>{zoom--;knoepfe()};$('pu').onclick=()=>{zoom++;knoepfe()};$('j').onclick=()=>{ort={...ORT};zoom=KZ;sat=0;knoepfe();text()};
+let z0=null,strecke=0;$('c').onpointerdown=e=>{z0=[e.clientX,e.clientY];strecke=0;$('c').setPointerCapture(e.pointerId)};
+$('c').onpointermove=e=>{if(!z0)return;const dx=e.clientX-z0[0],dy=e.clientY-z0[1];strecke+=Math.abs(dx)+Math.abs(dy);if(strecke<8)return;z0=[e.clientX,e.clientY];if(art==='live'){if(cam<1)return;const g=gegenpunkt(ort),K=Math.hypot(W,H)/2/KR,n=2**zoom,[fx,fy]=kachelort(g,zoom),y=Math.max(.05*n,Math.min(.95*n,fy-dy/K));ort=gegenpunkt({lat:Math.atan(Math.sinh(Math.PI*(1-2*y/n)))/G,lon:halb((fx-dx/K)/n*360-180)})}else{ort.lon=halb(ort.lon-dx*.4);ort.lat=Math.max(-85,Math.min(85,ort.lat+(art==='glas'?1:-1)*dy*.4))}sat=0};
+$('c').onpointerup=()=>{if(z0&&strecke<8&&art==='live')wechsle();else if(z0)text();z0=null};$('c').onpointercancel=()=>{z0=null};
 function hitze(d){const x=d>6370?D-d:d;for(let i=1;i<HITZE.length;i++)if(x<=HITZE[i][0]){const[a,u]=HITZE[i-1],[b,v]=HITZE[i];return u+(v-u)*(x-a)/(b-a)}return 5500}
-function bild(z){const dt=Math.min(.1,(z-vor)/1000);vor=z;if(fall>=0){fall+=dt/DAUER;if(fall>1.35){fall=-1;knoepfe()}}
- const s=Math.min(1,Math.max(0,fall)),tief=D*(1-Math.cos(Math.PI*s))/2,g=gegenpunkt(ort),y=H/2+16,r=Math.min(W*.3,H*.26);
- if(art==='live'){const R=Math.min(W*.56,H*.46)*(1+1.2*(tief/D)**8);malTunnel(p,W,H,{x:W/2,y,r:r*(1+.2*(tief/D)**8),R,tief,da:true,g,km:KR*kachelkm(g,zoom),namen:true,oben:80})}else if(art==='glas')malGlas(p,W,H,{obenFrei:84,ort,x:W/2,y,r:Math.min(W/2-22,H/2-58),namen:true});else malErde(p,W,H,{t:Date.now(),ort:g,lat:g.lat*.8,lon:g.lon,x:W/2,y,r:Math.min(W/2-30,H/2-62)});al(1);
- if(z-zuletzt>150){zuletzt=z;const S=SCHICHTEN.find(q=>tief<=q[1])||SCHICHTEN[6],sa=satelliten(g,Date.now()),q=sa[Math.min(sat,sa.length-1)];$('t').firstChild.textContent=fall>=1?'Angekommen':fall>=0?S[2]:NAME[art];$('t').lastChild.textContent=fall>=0&&fall<1?tief>=5?punkte(Math.round(tief/10)*10)+' km gefallen, ca. '+punkte(Math.round(hitze(tief)/100)*100)+' Grad':'Los geht’s':art==='live'?(frisch?q.tag?'Satellitenbild von gestern':'Satellitenbild, rund 1 Stunde alt':alter?bildzeit(BLICK,Date.now()):'Satellitenbild fehlt gerade')+', '+punkte(Math.round(2*KR*kachelkm(g,zoom)/10)*10)+' km breit':uhr(Date.now())+' Uhr';if(z0)text()}requestAnimationFrame(bild)}
-$('o').textContent=ORT.ersatz?'Dein Standort fehlt, gerechnet wird mit der Mitte Deutschlands. Erlauben: iPhone-Einstellungen, Apps, Scriptable, Standort.':'';TECHNIK.forEach(t=>{const e=document.createElement('p');e.textContent=t;$('te').append(e)});addEventListener('resize',mass);mass();knoepfe();text();requestAnimationFrame(bild);
+function bild(z){const dt=Math.min(.1,(z-vor)/1000);vor=z;if($('b').clientHeight!==H||$('b').clientWidth!==W)mass();if(cam!==ziel){cam=ziel?Math.min(1,cam+dt/5.5):Math.max(0,cam-dt/1.4);if(cam===ziel||!ziel)knoepfe()}
+ const s=sanft(cam),tief=D*s,g=gegenpunkt(ort),jetzt=Date.now(),y=H/2+22*(1-s);
+ if(art==='live')malLoch(p,W,H,{fein:true,x:W/2-14*(1-s),y,R:Math.min(W*.36,H*.33),voll:Math.hypot(W,H)/2,cam:s,da:true,g,km:KR*kachelkm(g,zoom),tag:tageslicht(jetzt,ort),licht:tageslicht(jetzt,g),schild:punkte(dicke(ort.lat))+' km',namen:cam>=1,oben:84});else if(art==='glas')malGlas(p,W,H,{obenFrei:84,ort,x:W/2,y:H/2+16,r:Math.min(W/2-22,H/2-58),namen:true});else malErde(p,W,H,{t:jetzt,ort:g,lat:g.lat*.8,lon:g.lon,x:W/2,y:H/2+16,r:Math.min(W/2-30,H/2-62)});al(1);
+ if(z-zuletzt>150){zuletzt=z;const S=SCHICHTEN.find(q=>tief<=q[1])||SCHICHTEN[6],sa=satelliten(g,jetzt),q=sa[Math.min(sat,sa.length-1)],reist=cam>0&&cam<1;$('t').firstChild.textContent=art!=='live'?NAME[art]:reist?S[2]:cam?NAME.nah:NAME.live;$('t').lastChild.textContent=art!=='live'?uhr(jetzt)+' Uhr':reist?(tief>=5?punkte(Math.round(tief/10)*10)+' km tief, ca. '+punkte(Math.round(hitze(tief)/100)*100)+' Grad':'Los geht’s'):(frisch?q.tag?'Satellitenbild von gestern':'Satellitenbild, rund 1 Stunde alt':alter?bildzeit(BLICK,jetzt):'Satellitenbild lädt oder fehlt')+(cam?', '+punkte(Math.round(2*KR*kachelkm(g,zoom)*W/Math.hypot(W,H)/10)*10)+' km breit':'');if(z0)text()}requestAnimationFrame(bild)}
+$('o').textContent=ORT.ersatz?'Dein Standort fehlt, gerechnet wird mit der Mitte Deutschlands. Erlauben: iPhone-Einstellungen, Apps, Scriptable, Standort.':'';TECHNIK.forEach(t=>{const e=document.createElement('p');e.textContent=t;$('te').append(e)});mass();knoepfe();text();requestAnimationFrame(bild);
 </script></body></html>`; }
 
 await starte(baueWidget, zeigeApp);

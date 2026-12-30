@@ -41,6 +41,14 @@
    ]
   },
   {
+   "name": "Schrifttest",
+   "datei": "Schrifttest.js",
+   "kennung": "SCHRIFTTEST:",
+   "version": "2026-12-30 20:13",
+   "neu": "Versuch: Bewegt sich etwas im Widget? Bringt zwei kleine Schriften mit",
+   "einstellungen": []
+  },
+  {
    "name": "Updater",
    "datei": "Updater.js",
    "kennung": "UPDATER:",
